@@ -1,8 +1,10 @@
 import Link from 'next/link'
-import { Notice, StatusChip, visitState } from '@/components/ui'
+import { BottomNav } from '@/components/BottomNav'
+import { EmptyState, Icon, Notice, StatusChip, visitState } from '@/components/ui'
 import { requireRole } from '@/lib/auth'
-import { dayOfWeek, longDate, pickDate, rupiah, todayWIB } from '@/lib/format'
+import { dayOfWeek, greetingWIB, longDate, pickDate, rupiah, todayWIB } from '@/lib/format'
 import { createClient } from '@/lib/supabase/server'
+import { logout } from '../../login/actions'
 import { checkIn } from './actions'
 
 export const metadata = { title: 'Rute saya · RuteSales SFA' }
@@ -16,6 +18,42 @@ type Visit = {
   total: number
   alasan: string | null
   outlets: Outlet | null
+}
+
+/** Cincin progres X dari Y (SVG). */
+function ProgressRing({ done, total }: { done: number; total: number }) {
+  const r = 30
+  const c = 2 * Math.PI * r
+  const frac = total ? done / total : 0
+  return (
+    <div
+      className="relative grid size-[76px] shrink-0 place-items-center"
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={total}
+      aria-valuenow={done}
+      aria-label="Progress rute"
+    >
+      <svg width="76" height="76" viewBox="0 0 76 76" className="absolute inset-0 -rotate-90" aria-hidden="true">
+        <circle cx="38" cy="38" r={r} fill="none" stroke="var(--color-panel2)" strokeWidth="7" />
+        <circle
+          className="ring-fill"
+          cx="38"
+          cy="38"
+          r={r}
+          fill="none"
+          stroke="var(--color-green)"
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - frac)}
+        />
+      </svg>
+      <span className="font-display text-[18px] font-semibold tabular-nums">
+        {done}/{total}
+      </span>
+    </div>
+  )
 }
 
 export default async function RutePage({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
@@ -45,8 +83,9 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
   ])
 
   const outlets = (route ?? []) as Outlet[]
+  const allVisits = (visits ?? []) as unknown as Visit[]
   const byOutlet = new Map<string, Visit>()
-  for (const v of (visits ?? []) as unknown as Visit[]) if (!byOutlet.has(v.outlet_id)) byOutlet.set(v.outlet_id, v)
+  for (const v of allVisits) if (!byOutlet.has(v.outlet_id)) byOutlet.set(v.outlet_id, v)
 
   const routeIds = new Set(outlets.map((o) => o.id))
   const extraVisits = [...byOutlet.values()].filter((v) => !routeIds.has(v.outlet_id) && v.outlets)
@@ -55,14 +94,17 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
     ...extraVisits.map((v) => ({ outlet: v.outlets!, visit: v, luar: true })),
   ]
   const selesai = outlets.filter((o) => byOutlet.get(o.id)?.check_out).length
+  const orderVisits = allVisits.filter((v) => v.check_out && v.hasil === 'order')
+  const totalOrder = orderVisits.reduce((s, v) => s + Number(v.total), 0)
   const others = ((all ?? []) as Outlet[]).filter((o) => !routeIds.has(o.id))
   const activeName = (active?.outlets as { nama?: string } | null)?.nama
 
   return (
+    <>
     <section className="page" id="v-rute">
       <Notice pesan={sp.pesan} ok={sp.ok} />
       {active && !rows.some((r) => r.visit?.id === active.id) && (
-        <p className="panel mb-4 flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[14px]">
+        <p className="panel glow mb-4 flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[14px]">
           <span className="text-blue">
             <span aria-hidden="true">◉ </span>Kunjungan aktif{activeName ? ` di ${activeName}` : ''}
           </span>
@@ -71,64 +113,83 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
           </Link>
         </p>
       )}
-      <p className="mb-1 text-[13px] leading-5 text-mute">{longDate(tanggal)}</p>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="h1">{isToday ? 'Rute kunjungan hari ini' : 'Rute kunjungan'}</h1>
-        <div className="min-w-[260px] max-w-narrow flex-1 pb-[1px]">
-          <p className="mb-2 text-[13px] font-medium">
-            {selesai} dari {outlets.length} outlet selesai
+
+      {/* Kartu ringkasan */}
+      <div className="panel rise flex flex-wrap items-center gap-x-5 gap-y-4 p-4 sm:p-5">
+        <ProgressRing done={selesai} total={outlets.length} />
+        <div className="min-w-0 flex-[1_1_180px]">
+          <p className="text-[13px] leading-5 text-mute">{longDate(tanggal)}</p>
+          <h1 className="font-display text-[clamp(24px,4.2vw,34px)] font-light leading-tight tracking-[-0.01em]">
+            {isToday ? `${greetingWIB()}, ${profile.nama}` : 'Rute kunjungan'}
+          </h1>
+          <p className="mt-1 text-[14px] text-mute">
+            <span className="text-ink">{selesai}</span> dari {outlets.length} outlet selesai
+            {extraVisits.length > 0 && ` · ${extraVisits.length} luar rute`}
           </p>
-          <div
-            className="h-[10px] overflow-hidden rounded-pill border border-line bg-panel2"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={outlets.length}
-            aria-valuenow={selesai}
-            aria-label="Progress rute"
-          >
-            <div className="h-full bg-green" style={{ width: `${outlets.length ? (selesai / outlets.length) * 100 : 0}%` }} />
-          </div>
+        </div>
+        <div className="grid min-w-[150px] gap-[2px] rounded-lg border border-line bg-panel2 px-4 py-3 max-sm:flex-1">
+          <span className="flex items-center gap-2 text-[13px] text-mute">
+            <Icon name="wallet" size={16} /> Total order {isToday ? 'hari ini' : ''}
+          </span>
+          <span className="font-display text-[22px] font-semibold tabular-nums">{rupiah(totalOrder)}</span>
+          <span className="text-[12px] text-mute">{orderVisits.length} order</span>
         </div>
       </div>
 
       {rows.length === 0 ? (
-        <p className="panel mt-[22px] px-4 py-6 text-[15px] text-mute">Tidak ada outlet terjadwal untuk tanggal ini.</p>
+        <div className="panel rise mt-5">
+          <EmptyState icon="route" title="Tidak ada outlet terjadwal" text="Hari ini kosong. Pilih outlet di luar rute di bawah kalau ada kunjungan tambahan." />
+        </div>
       ) : (
-        <ol className="mt-[22px] grid gap-[10px]" id="route">
+        <ol className="mt-5 grid gap-[10px]" id="route" aria-label="Urutan kunjungan">
           {rows.map(({ outlet, visit, luar }, i) => {
             const state = visitState(visit)
             return (
               <li
                 key={outlet.id}
-                className="panel grid grid-cols-[36px_1fr] items-center gap-x-[14px] px-4 py-[14px] sm:grid-cols-[44px_1fr_auto]"
+                className="tl-item rise"
+                data-state={state}
+                data-done={visit?.check_out ? '' : undefined}
+                style={{ '--i': i } as React.CSSProperties}
               >
-                <span className="text-center font-display text-[34px] font-light text-mute">{i + 1}</span>
-                <div className="min-w-0">
-                  <h3 className="font-display text-[18px] font-semibold leading-7 tracking-[-0.01em]">{outlet.nama}</h3>
-                  <p className="text-[14px] leading-[22px] text-mute">
-                    {outlet.area} · {outlet.tipe}
-                    {luar && ' · luar rute'}
-                  </p>
-                  <div className="mt-[6px] flex flex-wrap items-center gap-2">
-                    <StatusChip state={state} extra={state === 'order' ? rupiah(visit!.total) : undefined} />
-                    {state === 'tidak' && visit?.alasan && <span className="text-[13px] text-mute">{visit.alasan}</span>}
+                <span className="tl-dot" aria-hidden="true">
+                  {state === 'order' ? '✓' : state === 'tidak' ? '✕' : i + 1}
+                </span>
+                <div
+                  className={`panel grid grid-cols-1 items-center gap-x-4 gap-y-3 px-4 py-[14px] sm:grid-cols-[1fr_auto] ${
+                    state === 'aktif' ? 'glow' : ''
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <h3 className="font-display text-[18px] font-semibold leading-7 tracking-[-0.01em]">
+                      <span className="sr-only">{i + 1}. </span>
+                      {outlet.nama}
+                    </h3>
+                    <p className="text-[14px] leading-[22px] text-mute">
+                      {outlet.area} · {outlet.tipe}
+                      {luar && ' · luar rute'}
+                    </p>
+                    <div className="mt-[6px] flex flex-wrap items-center gap-2">
+                      <StatusChip state={state} extra={state === 'order' ? rupiah(visit!.total) : undefined} />
+                      {state === 'tidak' && visit?.alasan && <span className="text-[13px] text-mute">{visit.alasan}</span>}
+                    </div>
                   </div>
-                </div>
-                <div className="col-span-2 mt-3 grid sm:col-span-1 sm:mt-0">
-                  {state === 'aktif' ? (
-                    <Link className="btn btn-primary" href={`/kunjungan/${visit!.id}`}>
-                      Lanjutkan
-                    </Link>
-                  ) : visit ? (
-                    <Link className="btn btn-ghost" href={`/kunjungan/${visit.id}`}>
-                      Lihat
-                    </Link>
-                  ) : isToday ? (
-                    <form action={checkIn} className="grid">
-                      <input type="hidden" name="outlet_id" value={outlet.id} />
-                      <button className="btn btn-primary">Check-in</button>
-                    </form>
-                  ) : null}
+                  <div className="grid">
+                    {state === 'aktif' ? (
+                      <Link className="btn btn-primary" href={`/kunjungan/${visit!.id}`}>
+                        Lanjutkan
+                      </Link>
+                    ) : visit ? (
+                      <Link className="btn btn-ghost" href={`/kunjungan/${visit.id}`}>
+                        Lihat
+                      </Link>
+                    ) : isToday ? (
+                      <form action={checkIn} className="grid">
+                        <input type="hidden" name="outlet_id" value={outlet.id} />
+                        <button className="btn btn-primary">Check-in</button>
+                      </form>
+                    ) : null}
+                  </div>
                 </div>
               </li>
             )
@@ -137,11 +198,14 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
       )}
 
       {isToday && (
-        <form action={checkIn} className="mt-[18px] flex flex-wrap gap-[10px]">
+        <form action={checkIn} className="panel mt-5 flex flex-wrap items-center gap-[10px] p-3">
+          <span className="flex items-center gap-2 px-1 text-[14px] text-mute max-sm:w-full">
+            <Icon name="pin" size={18} /> Kunjungan luar rute
+          </span>
           <label className="sr-only" htmlFor="extra">
             Outlet di luar rute
           </label>
-          <select id="extra" name="outlet_id" className="input min-w-0 flex-[1_1_280px] px-4" required defaultValue="">
+          <select id="extra" name="outlet_id" className="input min-w-0 flex-[1_1_240px]" required defaultValue="">
             <option value="" disabled>
               Pilih outlet di luar rute…
             </option>
@@ -151,12 +215,14 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
               </option>
             ))}
           </select>
-          <button className="btn btn-ghost min-h-[47px]">Kunjungan luar rute</button>
+          <button className="btn btn-ghost min-h-[47px] max-sm:w-full">Check-in luar rute</button>
         </form>
       )}
       <p className="mt-2 text-[13px] leading-5 text-mute">
         Check-in mencatat jam (WIB). Geo-tag GPS dan foto toko menyusul di Fase 2.
       </p>
     </section>
+    <BottomNav activeVisitId={active?.id ?? null} nama={profile.nama} logout={logout} />
+    </>
   )
 }
