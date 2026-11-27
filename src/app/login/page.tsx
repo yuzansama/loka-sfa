@@ -12,7 +12,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <header className="border-b border-line bg-[#0e1320e0]">
+      <header className="app-bar">
         <div className="page-x flex min-h-[70px] items-center py-[10px]">
           <Logo />
         </div>

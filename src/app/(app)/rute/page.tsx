@@ -35,21 +35,21 @@ function ProgressRing({ done, total }: { done: number; total: number }) {
       aria-label="Progress rute"
     >
       <svg width="76" height="76" viewBox="0 0 76 76" className="absolute inset-0 -rotate-90" aria-hidden="true">
-        <circle cx="38" cy="38" r={r} fill="none" stroke="var(--color-panel2)" strokeWidth="7" />
+        <circle cx="38" cy="38" r={r} fill="none" stroke="rgb(255 255 255 / 0.16)" strokeWidth="7" />
         <circle
           className="ring-fill"
           cx="38"
           cy="38"
           r={r}
           fill="none"
-          stroke="var(--color-green)"
+          stroke="var(--color-sun)"
           strokeWidth="7"
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - frac)}
         />
       </svg>
-      <span className="font-display text-[18px] font-semibold tabular-nums">
+      <span className="font-display text-[18px] font-extrabold tabular-nums">
         {done}/{total}
       </span>
     </div>
@@ -115,11 +115,11 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
       )}
 
       {/* Kartu ringkasan */}
-      <div className="panel rise flex flex-wrap items-center gap-x-5 gap-y-4 p-4 sm:p-5">
+      <div className="hero rise flex flex-wrap items-center gap-x-5 gap-y-4 p-5">
         <ProgressRing done={selesai} total={outlets.length} />
         <div className="min-w-0 flex-[1_1_180px]">
           <p className="text-[13px] leading-5 text-mute">{longDate(tanggal)}</p>
-          <h1 className="font-display text-[clamp(24px,4.2vw,34px)] font-light leading-tight tracking-[-0.01em]">
+          <h1 className="font-display text-[clamp(22px,4.2vw,32px)] font-extrabold leading-tight tracking-[-0.02em]">
             {isToday ? `${greetingWIB()}, ${profile.nama}` : 'Rute kunjungan'}
           </h1>
           <p className="mt-1 text-[14px] text-mute">
@@ -131,7 +131,7 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
           <span className="flex items-center gap-2 text-[13px] text-mute">
             <Icon name="wallet" size={16} /> Total order {isToday ? 'hari ini' : ''}
           </span>
-          <span className="font-display text-[22px] font-semibold tabular-nums">{rupiah(totalOrder)}</span>
+          <span className="font-display text-[22px] font-extrabold tabular-nums">{rupiah(totalOrder)}</span>
           <span className="text-[12px] text-mute">{orderVisits.length} order</span>
         </div>
       </div>
@@ -161,7 +161,7 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
                   }`}
                 >
                   <div className="min-w-0">
-                    <h3 className="font-display text-[18px] font-semibold leading-7 tracking-[-0.01em]">
+                    <h3 className="font-display text-[17px] font-bold leading-7 tracking-[-0.01em]">
                       <span className="sr-only">{i + 1}. </span>
                       {outlet.nama}
                     </h3>

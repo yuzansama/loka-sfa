@@ -33,8 +33,10 @@ export function HeaderNav({ items, today, bottomNav }: { items: Item[]; today: s
               key={it.href}
               href={it.href.startsWith('/master') ? it.href : `${it.href}${q}`}
               aria-current={active ? 'page' : undefined}
-              className={`flex min-h-11 items-center rounded-lg border px-[14px] text-[15px] font-medium ${
-                active ? 'border-line bg-panel2 text-ink' : 'border-transparent text-mute hover:text-ink'
+              className={`flex min-h-11 items-center rounded-lg border px-[14px] text-[15px] ${
+                active
+                  ? 'border-sun bg-sun font-bold text-[#0d1a3a]!'
+                  : 'border-transparent font-semibold text-[#e3eafd] hover:bg-white/10 hover:text-white'
               }`}
             >
               {it.label}

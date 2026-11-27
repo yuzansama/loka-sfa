@@ -1,22 +1,29 @@
 @import 'tailwindcss';
 
-/* Token dari prototype (HANDOVER.md bagian 6 + ukuran terukur di capture). */
+/* Tema terang dengan palet brand Loka Global Pacific (lokaglobalpacific.com).
+   Status Order/Tanpa order tetap hijau & oranye-merah Okabe-Ito (versi gelap, kontras di latar putih),
+   selalu dipasangkan dengan ikon + teks. */
 @theme {
-  --color-bg: #0e1320;
-  --color-panel: #161d2d;
-  --color-panel2: #1c2538;
-  --color-line: #2a3550;
-  --color-ink: #e9edf5;
-  --color-mute: #9ba7bf;
-  --color-on-accent: #06121d;
-  --color-blue: #56b4e9;
-  --color-green: #2fbf8f;
-  --color-verm: #e8743b;
-  --color-orange: #e69f00;
-  --color-yellow: #f0e442;
+  --color-bg: #f2f5fb;
+  --color-panel: #ffffff;
+  --color-panel2: #eef2f9;
+  --color-line: #d9e1ee;
+  --color-ink: #0d1a3a;
+  --color-mute: #5a6a85;
+  --color-on-accent: #ffffff;
+  --color-deep: #1a33b0; /* Loka --deep */
+  --color-blue: #2b50d8; /* Loka --primary */
+  --color-pale: #e8edf5; /* Loka --pale */
+  --color-sky: #aecff5; /* Loka --light */
+  --color-sun: #f5b800; /* Loka --yellow */
+  --color-sun2: #ffd24d; /* Loka --yellow2 */
+  --color-green: #00785a;
+  --color-verm: #b54a00;
+  --color-orange: #a87600; /* ikon kuning-emas yang tetap terbaca di latar terang */
+  --color-yellow: #8a6100; /* teks promo/diskon */
 
-  --font-sans: var(--font-inter), system-ui, sans-serif;
-  --font-display: var(--font-inter-tight), var(--font-inter), sans-serif;
+  --font-sans: var(--font-montserrat), system-ui, sans-serif;
+  --font-display: var(--font-montserrat), system-ui, sans-serif;
 
   --radius-sm: 4px;
   --radius-md: 8px;
@@ -33,14 +40,14 @@
    CSS tanpa layer selalu menang atas @layer utilities di Tailwind v4. */
 @layer components {
 html {
-  color-scheme: dark;
+  color-scheme: light;
   -webkit-text-size-adjust: 100%;
 }
 body {
-  /* gradasi radial tipis: biru kiri atas, oranye kanan atas */
+  /* gradasi radial tipis: biru Loka kiri atas, kuning Loka kanan atas */
   background:
-    radial-gradient(900px 520px at 8% -8%, rgb(86 180 233 / 0.09), transparent 62%),
-    radial-gradient(700px 420px at 100% 0%, rgb(230 159 0 / 0.05), transparent 60%),
+    radial-gradient(900px 520px at 8% -8%, rgb(43 80 216 / 0.07), transparent 62%),
+    radial-gradient(700px 420px at 100% 0%, rgb(245 184 0 / 0.07), transparent 60%),
     var(--color-bg);
   background-attachment: fixed;
   color: var(--color-ink);
@@ -77,34 +84,51 @@ body {
 
 .h1 {
   font-family: var(--font-display);
-  font-size: clamp(30px, 5vw, 44px);
-  font-weight: 300;
-  line-height: 1.05;
-  letter-spacing: -0.01em;
+  font-size: clamp(26px, 4.2vw, 38px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
 }
 .h2 {
   font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 34px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 32px;
   letter-spacing: -0.01em;
 }
 
-/* Kartu dengan kedalaman lembut */
+/* Kartu putih dengan bayangan lembut */
 .panel {
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.025), transparent 40%), var(--color-panel);
+  background: var(--color-panel);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-xl);
+  border-radius: 16px;
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.04),
-    0 10px 28px -16px rgb(0 0 0 / 0.7);
+    0 1px 2px rgb(13 26 58 / 0.05),
+    0 10px 26px -14px rgb(13 26 58 / 0.16);
 }
-/* Outlet / kunjungan aktif: glow biru halus */
+/* Kartu utama biru tua Loka (ringkasan rute, total penjualan) */
+.hero {
+  background:
+    radial-gradient(420px 240px at 100% 0%, rgb(245 184 0 / 0.16), transparent 65%),
+    var(--color-deep);
+  color: #ffffff;
+  border-radius: 20px;
+  box-shadow: 0 14px 32px -14px rgb(26 51 176 / 0.55);
+}
+/* Outlet / kunjungan aktif: bingkai biru */
 .glow {
-  border-color: rgb(86 180 233 / 0.7);
+  border-color: var(--color-blue);
   box-shadow:
-    0 0 0 1px rgb(86 180 233 / 0.35),
-    0 0 28px -6px rgb(86 180 233 / 0.45);
+    0 0 0 1px var(--color-blue),
+    0 12px 26px -12px rgb(43 80 216 / 0.45);
+}
+
+/* Header aplikasi: bar biru tua seperti navbar lokaglobalpacific.com */
+.app-bar {
+  background: rgb(26 51 176 / 0.97);
+  border-bottom: 1px solid rgb(245 184 0 / 0.35);
+  color: #ffffff;
+  backdrop-filter: blur(12px);
 }
 
 /* Tombol: target sentuh minimal 44px */
@@ -140,20 +164,32 @@ body {
 .btn-primary {
   background: var(--color-blue);
   color: var(--color-on-accent);
-  box-shadow: 0 6px 18px -8px rgb(86 180 233 / 0.6);
+  box-shadow: 0 8px 18px -8px rgb(43 80 216 / 0.55);
 }
 .btn-primary:hover:not(:disabled) {
-  background: #6cc0ee;
+  background: var(--color-deep);
 }
 .btn-ghost:hover:not(:disabled),
 .btn-soft:hover:not(:disabled) {
-  border-color: #3a4868;
+  border-color: var(--color-sky);
   color: var(--color-ink);
 }
 .btn-ghost {
-  background: transparent;
+  background: var(--color-panel);
   border-color: var(--color-line);
   color: var(--color-ink);
+}
+/* Tombol di atas bar biru tua */
+.btn-on-deep {
+  min-height: 44px;
+  padding: 0 14px;
+  background: transparent;
+  border-color: rgb(255 255 255 / 0.3);
+  color: #ffffff;
+  font-weight: 600;
+}
+.btn-on-deep:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.1);
 }
 .btn-soft {
   min-height: 44px;
@@ -185,7 +221,7 @@ body {
   font-size: 16px;
 }
 .input::placeholder {
-  color: #6f7a92;
+  color: #7a879f;
 }
 textarea.input {
   padding: 10px 12px;
@@ -205,10 +241,11 @@ textarea.input {
   align-items: center;
   gap: 6px;
   padding: 3px 10px;
-  border: 1px solid currentColor;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
   border-radius: var(--radius-pill);
+  background: color-mix(in srgb, currentColor 9%, transparent);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 20px;
   white-space: nowrap;
 }
@@ -315,16 +352,18 @@ textarea.input {
   margin-top: 14px;
   border: 2px solid var(--color-line);
   border-radius: var(--radius-pill);
-  background: var(--color-bg);
+  background: var(--color-panel);
   color: var(--color-mute);
   font-family: var(--font-display);
-  font-size: 17px;
+  font-size: 16px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .tl-item[data-state='aktif'] .tl-dot {
   border-color: var(--color-blue);
-  color: var(--color-blue);
-  box-shadow: 0 0 0 4px rgb(86 180 233 / 0.15);
+  background: var(--color-blue);
+  color: #ffffff;
+  box-shadow: 0 0 0 5px rgb(43 80 216 / 0.16);
   animation: pulse 2.4s ease-in-out infinite;
 }
 .tl-item[data-state='order'] .tl-dot {
@@ -334,11 +373,12 @@ textarea.input {
 }
 .tl-item[data-state='tidak'] .tl-dot {
   border-color: var(--color-verm);
+  background: #fcede3;
   color: var(--color-verm);
 }
 @keyframes pulse {
   50% {
-    box-shadow: 0 0 0 8px rgb(86 180 233 / 0.06);
+    box-shadow: 0 0 0 9px rgb(43 80 216 / 0.06);
   }
 }
 
@@ -352,13 +392,13 @@ textarea.input {
   height: 12px;
   overflow: hidden;
   border-radius: var(--radius-pill);
-  background: var(--color-panel2);
+  background: #fff1c2;
 }
 .bar > span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #c98a00, var(--color-orange));
+  background: linear-gradient(90deg, var(--color-sun), var(--color-sun2));
   transform-origin: left;
   animation: bar 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
@@ -371,7 +411,7 @@ textarea.input {
 /* Skeleton shimmer (loading.tsx) */
 .skel {
   border-radius: var(--radius-lg);
-  background: linear-gradient(90deg, var(--color-panel) 25%, var(--color-panel2) 50%, var(--color-panel) 75%);
+  background: linear-gradient(90deg, var(--color-pale) 25%, var(--color-bg) 50%, var(--color-pale) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.3s linear infinite;
 }
@@ -391,7 +431,8 @@ textarea.input {
   grid-auto-flow: column;
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--color-line);
-  background: rgb(14 19 32 / 0.92);
+  background: rgb(255 255 255 / 0.96);
+  box-shadow: 0 -8px 24px -12px rgb(13 26 58 / 0.18);
   backdrop-filter: blur(12px);
 }
 .bottom-nav a,
@@ -412,8 +453,9 @@ textarea.input {
     transform 120ms ease;
 }
 .bottom-nav [aria-current='page'] {
-  color: var(--color-ink);
-  background: var(--color-panel2);
+  color: var(--color-blue);
+  background: var(--color-pale);
+  font-weight: 700;
 }
 .bottom-nav :active {
   transform: scale(0.96);
@@ -435,9 +477,9 @@ textarea.input {
     padding: 10px max(16px, 4vw) 0;
     border: 1px solid var(--color-line);
     border-bottom: 0;
-    border-radius: 22px 22px 0 0;
+    border-radius: 24px 24px 0 0;
     background: var(--color-panel);
-    box-shadow: 0 -12px 32px -18px rgb(0 0 0 / 0.8);
+    box-shadow: 0 -12px 32px -18px rgb(13 26 58 / 0.25);
     animation: sheet-up 380ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
   .sheet::before {
@@ -447,7 +489,7 @@ textarea.input {
     height: 4px;
     margin: 0 auto 12px;
     border-radius: var(--radius-pill);
-    background: var(--color-line);
+    background: var(--color-sky);
   }
 }
 @keyframes sheet-up {
@@ -467,7 +509,8 @@ textarea.input {
   margin-inline: -16px;
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--color-line);
-  background: rgb(22 29 45 / 0.94);
+  background: rgb(255 255 255 / 0.97);
+  box-shadow: 0 -8px 22px -12px rgb(13 26 58 / 0.18);
   backdrop-filter: blur(10px);
 }
 @media (max-width: 599.98px) {
@@ -482,7 +525,7 @@ textarea.input {
     border-radius: var(--radius-xl);
     margin: 0;
     bottom: 16px;
-    box-shadow: 0 12px 32px -16px rgb(0 0 0 / 0.8);
+    box-shadow: 0 14px 32px -14px rgb(13 26 58 / 0.3);
   }
 }
 
@@ -497,4 +540,21 @@ textarea.input {
     scroll-behavior: auto !important;
   }
 }
+}
+
+/* Isi kartu .hero dan bar biru: utility warna diganti versi terang.
+   Harus di layer utilities (sama dengan Tailwind) supaya selector yang lebih spesifik ini menang. */
+@layer utilities {
+  :is(.hero, .app-bar) .text-mute {
+    color: #c9d6fa;
+  }
+  :is(.hero, .app-bar) .text-ink {
+    color: #ffffff;
+  }
+  .hero .border-line {
+    border-color: rgb(255 255 255 / 0.16);
+  }
+  .hero .bg-panel2 {
+    background: rgb(255 255 255 / 0.1);
+  }
 }

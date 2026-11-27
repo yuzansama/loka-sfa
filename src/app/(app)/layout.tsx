@@ -22,7 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className={sales ? 'has-bottom-nav' : undefined}>
-      <header className="sticky top-0 z-10 border-b border-line bg-[#0e1320e0] backdrop-blur-md">
+      <header className="app-bar sticky top-0 z-10">
         <div className="page-x flex flex-wrap items-center gap-[10px] py-2 sm:py-[10px]">
           <div className="flex-1">
             <Logo />
@@ -32,7 +32,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </Suspense>
           <form action={logout} className={`flex items-center gap-2 ${sales ? 'max-sm:hidden' : ''}`}>
             <span className="text-[13px] text-mute">{profile.nama}</span>
-            <button className="btn btn-soft text-[15px]">Keluar</button>
+            <button className="btn btn-on-deep text-[15px]">Keluar</button>
           </form>
         </div>
       </header>

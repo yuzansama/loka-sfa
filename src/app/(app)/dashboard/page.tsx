@@ -117,14 +117,22 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       <div className="mt-5 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
         {cards.map((c, i) => (
-          <div key={c.label} className="panel rise px-4 py-[18px]" style={{ '--i': i } as React.CSSProperties}>
-            <p className="flex items-center gap-2 text-[14px] text-mute">
-              <span className={`grid size-8 place-items-center rounded-lg border border-line bg-panel2 ${c.tone}`}>
+          <div
+            key={c.label}
+            className={`${c.label === 'Total penjualan' ? 'hero' : 'panel'} rise px-4 py-[18px]`}
+            style={{ '--i': i } as React.CSSProperties}
+          >
+            <p className="flex items-center gap-2 text-[14px] font-semibold text-mute">
+              <span
+                className={`grid size-8 place-items-center rounded-lg border border-line bg-panel2 ${
+                  c.label === 'Total penjualan' ? 'text-sun' : c.tone
+                }`}
+              >
                 <Icon name={c.icon} size={17} />
               </span>
               {c.label}
             </p>
-            <p className="mt-2 font-display text-[32px] font-bold leading-[40px] tabular-nums">
+            <p className="mt-2 font-display text-[30px] font-extrabold leading-[40px] tabular-nums">
               <CountUp value={c.value} kind={c.kind} />
             </p>
             <p className="text-[13px] text-mute">{c.sub}</p>

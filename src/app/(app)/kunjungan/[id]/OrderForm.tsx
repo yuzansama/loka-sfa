@@ -71,7 +71,7 @@ export function OrderForm({
                         {p.sku} · {rupiah(p.harga)}
                       </span>
                       {p.promo_pct > 0 && (
-                        <span className="rounded-pill border border-yellow px-[7px] text-[12px] font-semibold text-yellow">
+                        <span className="rounded-pill bg-sun2 px-[8px] text-[12px] font-bold text-ink">
                           Promo {p.promo_pct}%
                         </span>
                       )}

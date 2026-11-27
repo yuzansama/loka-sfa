@@ -2,14 +2,22 @@ import Link from 'next/link'
 
 export function Logo() {
   return (
-    <Link href="/" className="flex min-h-11 items-center gap-[14px] font-display text-[19px] font-bold tracking-[-0.01em]">
-      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
-        <circle cx="5" cy="21" r="3.6" fill="#56B4E9" />
-        <circle cx="10.5" cy="15.5" r="1.4" fill="#9ba7bf" />
-        <circle cx="15" cy="11.5" r="1.4" fill="#9ba7bf" />
-        <circle cx="21" cy="5.5" r="3.6" fill="#E69F00" />
+    <Link href="/" className="flex min-h-11 items-center gap-3 text-white">
+      <svg width="28" height="28" viewBox="0 0 26 26" aria-hidden="true">
+        <circle cx="5" cy="21" r="3.6" fill="#ffffff" />
+        <circle cx="10.5" cy="15.5" r="1.4" fill="#aecff5" />
+        <circle cx="15" cy="11.5" r="1.4" fill="#aecff5" />
+        <circle cx="21" cy="5.5" r="3.6" fill="#f5b800" />
       </svg>
-      RuteSales
+      <span className="grid leading-[1.15]">
+        <span className="font-display text-[19px] font-extrabold tracking-[0.01em]">
+          Rute<span className="text-sun">Sales</span>
+        </span>
+        {/* ponytail: disembunyikan di HP < 400px supaya logo + tanggal muat satu baris */}
+        <span className="whitespace-nowrap text-[11px] font-semibold tracking-[0.04em] text-[#c9d6fa] max-[399px]:hidden">
+          by Loka Global Pacific
+        </span>
+      </span>
     </Link>
   )
 }

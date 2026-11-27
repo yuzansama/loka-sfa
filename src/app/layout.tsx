@@ -1,20 +1,20 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter, Inter_Tight } from 'next/font/google'
+import { Montserrat } from 'next/font/google'
 import './globals.css'
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
-const interTight = Inter_Tight({ subsets: ['latin'], variable: '--font-inter-tight' })
+// Font brand Loka Global Pacific (sama dengan lokaglobalpacific.com)
+const montserrat = Montserrat({ subsets: ['latin'], variable: '--font-montserrat' })
 
 export const metadata: Metadata = {
-  title: 'RuteSales SFA',
+  title: 'RuteSales SFA · Loka Global Pacific',
   description: 'Rute kunjungan, order dan dashboard tim sales',
 }
 
-export const viewport: Viewport = { themeColor: '#0e1320', width: 'device-width', initialScale: 1 }
+export const viewport: Viewport = { themeColor: '#1a33b0', width: 'device-width', initialScale: 1 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id" className={`${inter.variable} ${interTight.variable}`}>
+    <html lang="id" className={montserrat.variable}>
       <body>{children}</body>
     </html>
   )
