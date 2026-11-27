@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RuteSales SFA</title>
+<title>RuteSales SFA (demo lokal)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -48,9 +48,9 @@ textarea{min-height:72px;resize:vertical}
 .stop.is-aktif{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset}
 .extra{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.extra select{flex:1 1 220px;width:auto}
 .empty{border:1px dashed var(--line);border-radius:14px;padding:28px;text-align:center;color:var(--mute)}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:20px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-top:20px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
-.kpi b{display:block;font:600 clamp(26px,3.4vw,34px)/1.1 "Inter Tight",sans-serif;white-space:nowrap}
+.kpi b{display:block;font:600 clamp(24px,2.6vw,30px)/1.1 "Inter Tight",sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
 .kpi span{font-size:14px;color:var(--mute)}
 .kpi small{display:block;font-size:13px;color:var(--mute);margin-top:4px}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:0 28px}
@@ -147,6 +147,52 @@ pre,.scroll{overflow-x:auto}
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="s-title"><div class="box" id="sbox"></div></div>
 <div class="toast" id="toast" role="status"></div>
 
+<script>
+/* MODE DEMO LOKAL: pengganti claude.use("db") / claude.use("user") dengan database di memori. Data hilang saat reload. */
+(()=>{
+  const pad=n=>String(n).padStart(2,'0'),now=new Date(),today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
+  const at=(h,m)=>{const d=new Date(now);d.setHours(h,m,0,0);return d.getTime()};
+  const ALL=[0,1,2,3,4,5,6];
+  const P={p1:['MN-001','Mi Goreng Spesial (dus 40)',115000,5],p2:['KP-220','Kopi Sachet 3in1 (renceng)',24000,0],p3:['TH-450','Teh Botol 450ml (dus 24)',98000,10],p4:['SB-085','Sabun Mandi 85g (lusin)',46000,0],p5:['DT-800','Deterjen Bubuk 800g (dus 12)',210000,0],p6:['MY-1L','Minyak Goreng 1L (dus 12)',228000,3]};
+  const O={o1:['Toko Sumber Rejeki','Kaliwates','Toko kelontong','Jl. Gajah Mada 112',ALL],o2:['Warung Bu Siti','Kaliwates','Warung','Jl. Hayam Wuruk 8',ALL],o3:['Grosir Makmur Abadi','Sumbersari','Grosir','Jl. Kalimantan 45',ALL],o4:['Minimarket Sinar Pagi','Sumbersari','Minimarket','Jl. Jawa 21',ALL],o5:['Toko Barokah','Patrang','Toko kelontong','Jl. Mastrip 3',ALL],o6:['Toko Dua Saudara','Patrang','Toko kelontong','Jl. Slamet Riyadi 77',ALL],o7:['Warung Pojok Pak Darmo','Kaliwates','Warung','Jl. Diponegoro 9',[1,4]],o8:['Toko Jaya Mandiri','Sumbersari','Grosir','Jl. Sumatra 60',[2,6]]};
+  const it=(pid,qty)=>({pid,nama:P[pid][1],qty,harga:P[pid][2],disc:P[pid][3]});
+  const tot=items=>items.reduce((a,i)=>a+i.qty*i.harga*(1-i.disc/100),0);
+  const V=(o,s,ci,co,items,alasan)=>({date:today,outletId:o,salesId:s,checkIn:ci,checkOut:co,hasil:co?(items.length?'order':'tidak'):null,alasan:alasan||'',catatan:'',items,total:tot(items)});
+  const store={
+    products:Object.fromEntries(Object.entries(P).map(([k,[sku,nama,harga,promo]])=>[k,{sku,nama,harga,promo}])),
+    outlets:Object.fromEntries(Object.entries(O).map(([k,[nama,area,tipe,alamat,hari]])=>[k,{nama,area,tipe,alamat,hari}])),
+    visits:{
+      c1:V('o1','contoh-a',at(8,30),at(8,52),[it('p1',3),it('p2',5)]),
+      c2:V('o2','contoh-a',at(9,10),at(9,31),[],'Stok masih banyak'),
+      c3:V('o5','contoh-a',at(10,5),at(10,20),[it('p3',2),it('p4',2)]),
+      c4:V('o3','contoh-b',at(8,45),at(9,5),[it('p5',4),it('p6',3)]),
+      c5:V('o4','contoh-b',at(9,40),at(10,2),[it('p2',10),it('p3',3)]),
+      c6:V('o7','contoh-b',at(10,30),null,[])
+    }
+  };
+  const subs=new Set(),meta={fromCache:false,hasPendingWrites:false},clone=d=>JSON.parse(JSON.stringify(d));
+  const notify=()=>subs.forEach(f=>f());
+  const dsnap=(id,d)=>({id,exists:!!d,data:()=>d?clone(d):undefined,metadata:meta});
+  let seq=0;const newId=()=>'id'+Date.now().toString(36)+(seq++);
+  const docRef=(col,id)=>({id,path:col+'/'+id,
+    get:async()=>dsnap(id,store[col]?.[id]),
+    set:async d=>{(store[col]||(store[col]={}))[id]=clone(d);notify()},
+    update:async d=>{if(!store[col]?.[id])throw{code:'invalid_argument',message:'missing'};Object.assign(store[col][id],clone(d));notify()},
+    delete:async()=>{if(store[col])delete store[col][id];notify()},
+    onSnapshot(next){const f=()=>next(dsnap(id,store[col]?.[id]));subs.add(f);setTimeout(f,0);return()=>subs.delete(f)}});
+  const query=(col,filters)=>{
+    const rows=()=>Object.entries(store[col]||{}).filter(([,d])=>filters.every(([k,v])=>d[k]===v));
+    const qs=()=>{const docs=rows().map(([id,d])=>dsnap(id,d));return{docs,size:docs.length,empty:!docs.length,metadata:meta,docChanges:()=>[]}};
+    const q={where:(k,op,v)=>query(col,[...filters,[k,v]]),orderBy:()=>q,limit:()=>q,get:async()=>qs(),
+      onSnapshot(next){const f=()=>next(qs());subs.add(f);setTimeout(f,0);return()=>subs.delete(f)}};
+    return q};
+  const db={collection:col=>Object.assign(query(col,[]),{path:col,doc:id=>docRef(col,id||newId()),add:async d=>{const r=docRef(col,newId());await r.set(d);return r}}),
+    doc:p=>{const s=p.split('/');return docRef(s[0],s[1])}};
+  const user={id:async()=>'demo-saya',me:async()=>({id:'demo-saya'}),can:async()=>true,canEdit:async()=>true,isOwner:async()=>true,profiles:async()=>({})};
+  window.claude={use:async n=>n==='db'?db:n==='user'?user:null};
+  addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.textContent='Mode demo lokal: data contoh di memori, hilang saat halaman di-reload.';b.style.cssText='background:#1c2538;color:#9ba7bf;font-size:13px;text-align:center;padding:6px 12px;border-bottom:1px solid #2a3550';document.body.prepend(b)});
+})();
+</script>
 <script>
 {
 const $=s=>document.querySelector(s);

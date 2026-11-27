@@ -2,7 +2,11 @@
 
 Dokumen ini untuk Claude Code. Tujuan: membangun ulang prototype RuteSales menjadi web app production-ready, disimpan di Git (GitHub), dan di-deploy ke Vercel.
 
-File referensi: `prototype/index.html` (prototype single-file yang sudah jalan). Pakai sebagai acuan alur dan tampilan, **bukan** sebagai basis kode. Prototype memakai runtime database khusus claude.ai (`claude.use("db")`) yang tidak ada di luar claude.ai, jadi lapisan datanya harus ditulis ulang total.
+File referensi di folder `prototype/`:
+- `index.html`: prototype asli. Memakai runtime database khusus claude.ai (`claude.use("db")`), jadi **tidak jalan** kalau dibuka di luar claude.ai.
+- `standalone.html`: prototype yang sama dengan database tiruan di memori plus data contoh. Bisa dibuka langsung di browser atau di-serve lokal. **Pakai file ini** untuk melihat alur dan tampilan, dan sebagai target Study di Craft Anything (lihat bagian 12).
+
+Keduanya acuan alur dan tampilan, **bukan** basis kode. Lapisan data harus ditulis ulang total ke Supabase.
 
 ---
 
@@ -277,3 +281,38 @@ Buat juga 1 user per role di Supabase Auth untuk testing, lalu assign `sales_id`
 - Owner (Bagus) suka iterasi bertahap: selesaikan Fase 1 dulu, tunjukkan, baru lanjut.
 - Komunikasi singkat dan to the point.
 - Kalau ada keputusan yang mengubah skema atau biaya (misalnya plan berbayar), tanya dulu.
+
+---
+
+## 12. Opsional: bangun pakai Craft Anything
+
+[Craft Anything](https://github.com/storytold/craft-anything) (open source, Rust, **early alpha**) menjalankan siklus Study → Build → Check: mempelajari tampilan target di berbagai lebar layar, menyuruh coding agent (Claude Code milik owner, dengan login owner sendiri) membangun versi baru, lalu membandingkan hasilnya dengan target dan memperbaikinya. Di sini target-nya adalah prototype kita sendiri, jadi mode **clean room** (default) sudah cukup. Tidak perlu `--deep`.
+
+Catatan:
+- Ini alpha dan bukan sandbox: agent jalan dengan hak akses user. Install dari halaman Releases resmi, cek checksum, dan jalankan di folder project saja.
+- Craft Anything membandingkan **tampilan**. Aturan bisnis, RLS, dan hitungan server di dokumen ini tetap jadi acuan utama, dan wajib dicek pakai checklist bagian 10.
+- Jangan arahkan ke aplikasi vendor lain (mis. SimpliDOTS): aplikasinya di balik login (tool ini memang tidak menembus login), dan meniru tampilan/brand produk orang lain bukan tujuan project ini.
+
+### Langkah (di komputer owner)
+
+```bash
+# 1. Install (atau pakai installer dari halaman Releases)
+git clone https://github.com/storytold/craft-anything && cd craft-anything
+cargo install --path apps/craft-anything-cli     # butuh Rust >= 1.97
+craft-anything-cli doctor                         # pastikan Claude Code terdeteksi & login
+
+# 2. Serve prototype standalone sebagai target Study
+cd ~/code/rutesales
+npx --yes serve prototype -l 4173                 # buka http://localhost:4173/standalone.html
+
+# 3. Rebuild ke folder repo (terminal lain)
+craft-anything-cli rebuild http://localhost:4173/standalone.html \
+  "Bangun ulang aplikasi ini sebagai Next.js + Supabase sesuai HANDOVER.md. Kerjakan Fase 1 saja. Tampilan harus sama: dark theme, palet Okabe-Ito, status selalu ikon + teks." \
+  --project-folder ~/code/rutesales --existing edit --rounds 2
+```
+
+Kalau kombinasi flag di atas ditolak, cek `craft-anything-cli commands` / `--help` untuk versi yang terpasang (tool ini masih berubah cepat), lalu sesuaikan.
+
+Alternatif tanpa desktop app: `craft-anything-cli setup` untuk menyambungkan tool-nya ke Claude Code sebagai MCP server, lalu dari Claude Code minta: *"Baca HANDOVER.md, pakai tools Craft Anything untuk Study prototype/standalone.html, lalu kerjakan Fase 1 dan jalankan Check terhadap localhost:3000."*
+
+Halaman yang perlu dicek kemiripannya: `#rute`, panel kunjungan (klik Check-in), `#dashboard`, `#master`, masing-masing di lebar 390px dan 1280px. Hasil Check yang tidak cocok tapi disengaja (mis. halaman login baru, filter dashboard) cukup dicatat di README.
