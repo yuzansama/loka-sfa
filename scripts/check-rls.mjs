@@ -1,0 +1,156 @@
+// Uji aturan bisnis & RLS di Supabase LOKAL (HANDOVER.md bagian 10), lewat API
+// yang sama dengan app, login sebagai user test. Jalankan: pnpm check:db
+// Butuh: `pnpm users:create` sudah dijalankan. Data uji dibersihkan di akhir.
+import assert from 'node:assert/strict'
+import { createClient } from '@supabase/supabase-js'
+
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+const anon = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+const service = process.env.SUPABASE_SERVICE_ROLE_KEY
+const password = process.env.TEST_USER_PASSWORD
+const opts = { auth: { persistSession: false } }
+
+async function as(email) {
+  const c = createClient(url, anon, opts)
+  const { data, error } = await c.auth.signInWithPassword({ email, password })
+  if (error) throw new Error(`login ${email}: ${error.message}`)
+  return { c, id: data.user.id }
+}
+
+const admin = createClient(url, service, opts)
+const A = await as('sales.a@rutesales.test')
+const B = await as('sales.b@rutesales.test')
+const SPV = await as('supervisor@rutesales.test')
+const ADM = await as('admin@rutesales.test')
+const created = []
+let ok = 0
+const step = async (name, fn) => {
+  await fn()
+  ok++
+  console.log(`✓ ${name}`)
+}
+
+try {
+  const { data: outlets } = await A.c.from('outlets').select('id, kode').order('kode')
+  const { data: products } = await A.c.from('products').select('id, sku, harga, promo_pct')
+  const [o1, o2] = outlets
+  const mn = products.find((p) => p.sku === 'MN-001') // 115000, promo 5%
+  const my = products.find((p) => p.sku === 'MY-1L') // 228000, promo 3%
+
+  let v1
+  await step('check-in: tanggal & jam diisi server', async () => {
+    const { data, error } = await A.c
+      .from('visits')
+      .insert({ outlet_id: o1.id, sales_id: A.id })
+      .select('id, tanggal, check_out')
+      .single()
+    assert.ifError(error)
+    const wib = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date())
+    assert.equal(data.tanggal, wib)
+    v1 = data.id
+    created.push(v1)
+  })
+
+  await step('tidak bisa check-in dua outlet sekaligus', async () => {
+    const { error } = await A.c.from('visits').insert({ outlet_id: o2.id, sales_id: A.id })
+    assert.equal(error?.code, '23505')
+  })
+
+  await step('client tidak bisa mengisi total / check_out langsung', async () => {
+    const { error } = await A.c.from('visits').update({ total: 1, check_out: new Date().toISOString() }).eq('id', v1)
+    assert.ok(error, 'update langsung harus ditolak')
+    const { error: e2 } = await A.c.from('visit_items').insert({ visit_id: v1, product_id: mn.id, nama_snapshot: 'x', harga_snapshot: 1, qty: 1, subtotal: 1 })
+    assert.ok(e2, 'insert visit_items langsung harus ditolak')
+  })
+
+  await step('sales B tidak bisa melihat / checkout / hapus kunjungan sales A', async () => {
+    const { data } = await B.c.from('visits').select('id').eq('id', v1)
+    assert.equal(data.length, 0)
+    const { error } = await B.c.rpc('checkout_visit', { p_visit_id: v1, p_hasil: 'tidak', p_alasan: 'Toko tutup' })
+    assert.ok(error)
+    const { data: del } = await B.c.from('visits').delete().eq('id', v1).select('id')
+    assert.equal(del.length, 0)
+    const { error: e2 } = await B.c.from('visits').insert({ outlet_id: o1.id, sales_id: A.id })
+    assert.ok(e2, 'B tidak boleh check-in atas nama A')
+  })
+
+  await step('check-out tanpa order wajib alasan', async () => {
+    const { error } = await A.c.rpc('checkout_visit', { p_visit_id: v1, p_hasil: 'tidak' })
+    assert.match(error?.message ?? '', /alasan/i)
+  })
+
+  await step('order kosong ditolak', async () => {
+    const { error } = await A.c.rpc('checkout_visit', { p_visit_id: v1, p_hasil: 'order', p_items: [] })
+    assert.match(error?.message ?? '', /kosong/i)
+  })
+
+  await step('check-out dengan order: total = hitungan server', async () => {
+    const { data: total, error } = await A.c.rpc('checkout_visit', {
+      p_visit_id: v1,
+      p_hasil: 'order',
+      p_items: [
+        { product_id: mn.id, qty: 3 },
+        { product_id: my.id, qty: 2 },
+      ],
+      p_catatan: 'uji',
+    })
+    assert.ifError(error)
+    const expected = 3 * 115000 * 0.95 + 2 * 228000 * 0.97
+    assert.equal(Number(total), expected)
+    const { data: v } = await A.c.from('visits').select('total, hasil, check_out, visit_items(subtotal)').eq('id', v1).single()
+    assert.equal(Number(v.total), expected)
+    assert.equal(v.hasil, 'order')
+    assert.ok(v.check_out)
+    assert.equal(v.visit_items.reduce((s, i) => s + Number(i.subtotal), 0), expected)
+  })
+
+  await step('kunjungan selesai tidak bisa di-checkout ulang / dibatalkan', async () => {
+    const { error } = await A.c.rpc('checkout_visit', { p_visit_id: v1, p_hasil: 'tidak', p_alasan: 'Toko tutup' })
+    assert.match(error?.message ?? '', /sudah check-out/i)
+    const { data } = await A.c.from('visits').delete().eq('id', v1).select('id')
+    assert.equal(data.length, 0)
+  })
+
+  await step('batalkan check-in aktif oleh pemilik', async () => {
+    const { data, error } = await A.c.from('visits').insert({ outlet_id: o2.id, sales_id: A.id }).select('id').single()
+    assert.ifError(error)
+    const { data: del } = await A.c.from('visits').delete().eq('id', data.id).select('id')
+    assert.equal(del.length, 1)
+  })
+
+  await step('supervisor melihat semua kunjungan, tidak bisa ubah master', async () => {
+    const { data } = await SPV.c.from('visits').select('id').eq('id', v1)
+    assert.equal(data.length, 1)
+    const { data: upd } = await SPV.c.from('products').update({ harga: 1 }).eq('id', mn.id).select('id')
+    assert.equal(upd.length, 0)
+  })
+
+  await step('sales tidak bisa CRUD outlet & produk', async () => {
+    const { error } = await A.c.from('outlets').insert({ nama: 'X', area: 'Y' })
+    assert.ok(error)
+    const { data } = await A.c.from('products').update({ harga: 1 }).eq('id', mn.id).select('id')
+    assert.equal(data.length, 0)
+    const { data: prof } = await A.c.from('profiles').select('id')
+    assert.deepEqual(prof.map((p) => p.id), [A.id])
+  })
+
+  await step('admin bisa tambah, ubah & nonaktifkan produk; tidak bisa hapus permanen', async () => {
+    const { data: p, error } = await ADM.c.from('products').insert({ sku: 'TEST-RLS', nama: 'Uji', harga: 1000 }).select('id').single()
+    assert.ifError(error)
+    const { data: upd } = await ADM.c.from('products').update({ harga: 2000, aktif: false }).eq('id', p.id).select('harga, aktif').single()
+    assert.equal(Number(upd.harga), 2000)
+    assert.equal(upd.aktif, false)
+    const { data: hidden } = await A.c.from('products').select('id').eq('id', p.id)
+    assert.equal(hidden.length, 0, 'produk nonaktif tidak terlihat sales')
+    const { data: del } = await ADM.c.from('products').delete().eq('id', p.id).select('id')
+    assert.equal(del.length, 0)
+    await admin.from('products').delete().eq('id', p.id)
+  })
+
+  console.log(`\n${ok} pengujian lolos.`)
+} finally {
+  if (created.length) {
+    await admin.from('visits').delete().in('id', created)
+  }
+  await admin.from('products').delete().eq('sku', 'TEST-RLS')
+}
