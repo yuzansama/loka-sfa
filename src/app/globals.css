@@ -29,6 +29,9 @@
   --container-narrow: 420px;
 }
 
+/* Di dalam layer supaya utility Tailwind (w-*, px-*, dst.) tetap bisa menimpa class ini.
+   CSS tanpa layer selalu menang atas @layer utilities di Tailwind v4. */
+@layer components {
 html {
   color-scheme: dark;
   -webkit-text-size-adjust: 100%;
@@ -226,4 +229,5 @@ textarea.input {
     color: var(--color-mute);
     font-size: 13px;
   }
+}
 }
