@@ -64,50 +64,49 @@ export default async function KunjunganPage({
   return (
     <>
       <section className="page max-sm:pb-0">
-        <Notice pesan={sp.pesan} />
-        <div className="sheet">
-          {/* Header ringkas */}
-          <div className="flex items-start gap-3">
-            <Link href="/rute" className="btn btn-soft w-11 shrink-0 rounded-pill px-0" aria-label="Kembali ke rute">
-              ←
+        {/* Kepala kunjungan biru tua */}
+        <div className="hero visit-head">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/rute"
+              className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-white/10 text-white transition-colors hover:bg-white/20"
+              aria-label="Kembali ke rute"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <path d="M15 5l-7 7 7 7" />
+              </svg>
             </Link>
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] leading-5 text-mute">
+              <p className="text-[12px] leading-5 text-mute">
                 {longDate(visit.tanggal)}
                 {visit.luar_rute && ' · luar rute'}
               </p>
-              <h1 className="truncate font-display text-[clamp(24px,4.5vw,34px)] font-semibold leading-tight tracking-[-0.01em]">
+              <h1 className="truncate font-display text-[clamp(20px,4.5vw,30px)] font-extrabold leading-tight tracking-[-0.02em]">
                 {visit.outlets?.nama ?? 'Outlet'}
               </h1>
-              <p className="truncate text-[14px] text-mute">
-                {visit.outlets?.area} · {visit.outlets?.tipe}
-                {visit.outlets?.alamat && ` · ${visit.outlets.alamat}`}
-              </p>
             </div>
           </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] font-semibold">
+            <StatusChip state={state} onDark />
+            <span className="flex items-center gap-[6px] rounded-pill bg-white/10 px-[11px] py-[5px] tabular-nums">
+              <Icon name="clock" size={14} />
+              Check-in {timeWIB(visit.check_in)} ·{' '}
+              {visit.check_out ? (
+                `${Math.round((Date.parse(visit.check_out) - Date.parse(visit.check_in)) / 60000)} mnt`
+              ) : (
+                <Elapsed since={visit.check_in} />
+              )}
+            </span>
+            <span className="flex items-center gap-[6px] rounded-pill bg-white/10 px-[11px] py-[5px]">
+              <Icon name="pin" size={14} />
+              {visit.outlets?.area} · {visit.outlets?.tipe}
+              {visit.outlets?.alamat && ` · ${visit.outlets.alamat}`}
+            </span>
+          </div>
+        </div>
 
-          <dl className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[14px]">
-            <StatusChip state={state} />
-            <div className="flex items-center gap-[6px]">
-              <dt className="flex items-center gap-1 text-mute">
-                <Icon name="pin" size={16} /> Check-in
-              </dt>
-              <dd className="tabular-nums">{timeWIB(visit.check_in)}</dd>
-            </div>
-            <div className="flex items-center gap-[6px]">
-              <dt className="flex items-center gap-1 text-mute">
-                <Icon name="clock" size={16} /> Durasi
-              </dt>
-              <dd>
-                {visit.check_out ? (
-                  <span className="tabular-nums">{Math.round((Date.parse(visit.check_out) - Date.parse(visit.check_in)) / 60000)} mnt</span>
-                ) : (
-                  <Elapsed since={visit.check_in} />
-                )}
-              </dd>
-            </div>
-          </dl>
-
+        <div className="sheet sm:mt-5">
+          <Notice pesan={sp.pesan} />
           {!visit.check_out ? (
             <>
               <OrderForm visitId={visit.id} products={products} action={checkout} />
@@ -119,7 +118,7 @@ export default async function KunjunganPage({
           ) : (
             <div className="mt-5 pb-4">
               {visit.hasil === 'order' ? (
-                <div className="rounded-xl border border-line bg-panel2/40 px-4 py-1">
+                <div className="panel px-4 py-1">
                   <table className="table stack">
                     <thead>
                       <tr>
@@ -149,7 +148,7 @@ export default async function KunjunganPage({
                   </p>
                 </div>
               ) : (
-                <p className="rounded-xl border border-line px-4 py-3 text-[15px]">
+                <p className="panel px-4 py-3 text-[15px]">
                   <span className="text-mute">Alasan tanpa order: </span>
                   {visit.alasan}
                 </p>

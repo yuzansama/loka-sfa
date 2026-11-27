@@ -29,7 +29,7 @@ export const timeWIB = (ts: string) =>
 /** Sapaan sesuai jam WIB sekarang. */
 export function greetingWIB(now = new Date()) {
   const h = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: TZ }).format(now))
-  return h < 11 ? 'Pagi' : h < 15 ? 'Siang' : h < 18 ? 'Sore' : 'Malam'
+  return h < 4 ? 'Malam' : h < 11 ? 'Pagi' : h < 15 ? 'Siang' : h < 18 ? 'Sore' : 'Malam'
 }
 
 const rp = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 })

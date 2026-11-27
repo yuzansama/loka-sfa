@@ -2,19 +2,19 @@ import Link from 'next/link'
 
 export function Logo() {
   return (
-    <Link href="/" className="flex min-h-11 items-center gap-3 text-white">
+    <Link href="/" className="flex min-h-11 items-center gap-3 text-(--bar-fg,#ffffff)">
       <svg width="28" height="28" viewBox="0 0 26 26" aria-hidden="true">
-        <circle cx="5" cy="21" r="3.6" fill="#ffffff" />
+        <circle cx="5" cy="21" r="3.6" fill="var(--bar-dot, #ffffff)" />
         <circle cx="10.5" cy="15.5" r="1.4" fill="#aecff5" />
         <circle cx="15" cy="11.5" r="1.4" fill="#aecff5" />
         <circle cx="21" cy="5.5" r="3.6" fill="#f5b800" />
       </svg>
       <span className="grid leading-[1.15]">
         <span className="font-display text-[19px] font-extrabold tracking-[0.01em]">
-          Rute<span className="text-sun">Sales</span>
+          Rute<span className="text-(--bar-accent,#f5b800)">Sales</span>
         </span>
         {/* ponytail: disembunyikan di HP < 400px supaya logo + tanggal muat satu baris */}
-        <span className="whitespace-nowrap text-[11px] font-semibold tracking-[0.04em] text-[#c9d6fa] max-[399px]:hidden">
+        <span className="whitespace-nowrap text-[11px] font-semibold tracking-[0.04em] text-(--bar-sub,#c9d6fa) max-[399px]:hidden">
           by Loka Global Pacific
         </span>
       </span>
@@ -79,10 +79,10 @@ const STATUS: Record<VisitState, { icon: string; text: string; cls: string }> = 
 }
 
 /** Status kunjungan: selalu ikon + teks, tidak hanya warna. */
-export function StatusChip({ state, extra }: { state: VisitState; extra?: string }) {
+export function StatusChip({ state, extra, onDark }: { state: VisitState; extra?: string; onDark?: boolean }) {
   const s = STATUS[state]
   return (
-    <span className={`chip ${s.cls}`}>
+    <span className={`chip ${onDark ? 'text-white' : s.cls}`}>
       <span aria-hidden="true">{s.icon}</span>
       {s.text}
       {extra && <span className="font-normal">· {extra}</span>}

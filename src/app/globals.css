@@ -123,12 +123,33 @@ body {
     0 12px 26px -12px rgb(43 80 216 / 0.45);
 }
 
-/* Header aplikasi: bar biru tua seperti navbar lokaglobalpacific.com */
+/* Header aplikasi: bar biru tua seperti navbar lokaglobalpacific.com di desktop,
+   terang di HP (sesuai mockup). Warna isi header lewat variabel --bar-*. */
 .app-bar {
+  --bar-fg: #ffffff;
+  --bar-sub: #c9d6fa;
+  --bar-mute: #e3eafd;
+  --bar-accent: var(--color-sun);
+  --bar-dot: #ffffff;
+  --bar-btn-line: rgb(255 255 255 / 0.3);
+  --bar-hover: rgb(255 255 255 / 0.1);
   background: rgb(26 51 176 / 0.97);
   border-bottom: 1px solid rgb(245 184 0 / 0.35);
-  color: #ffffff;
+  color: var(--bar-fg);
   backdrop-filter: blur(12px);
+}
+@media (max-width: 599.98px) {
+  .app-bar {
+    --bar-fg: var(--color-ink);
+    --bar-sub: var(--color-mute);
+    --bar-mute: var(--color-mute);
+    --bar-accent: var(--color-blue);
+    --bar-dot: var(--color-blue);
+    --bar-btn-line: var(--color-line);
+    --bar-hover: var(--color-pale);
+    background: rgb(242 245 251 / 0.92);
+    border-bottom-color: transparent;
+  }
 }
 
 /* Tombol: target sentuh minimal 44px */
@@ -184,12 +205,12 @@ body {
   min-height: 44px;
   padding: 0 14px;
   background: transparent;
-  border-color: rgb(255 255 255 / 0.3);
-  color: #ffffff;
+  border-color: var(--bar-btn-line, rgb(255 255 255 / 0.3));
+  color: var(--bar-fg, #ffffff);
   font-weight: 600;
 }
 .btn-on-deep:hover:not(:disabled) {
-  background: rgb(255 255 255 / 0.1);
+  background: var(--bar-hover, rgb(255 255 255 / 0.1));
 }
 .btn-soft {
   min-height: 44px;
@@ -320,20 +341,20 @@ textarea.input {
 .tl-item {
   position: relative;
   display: grid;
-  grid-template-columns: 40px 1fr;
+  grid-template-columns: 32px 1fr;
   gap: 12px;
 }
 /* segmen ke outlet berikutnya */
 .tl-item:not(:last-child)::before {
   content: '';
   position: absolute;
-  left: 19px;
+  left: 14.5px;
   top: 54px; /* bawah titik ini … */
-  bottom: -24px; /* … sampai titik berikutnya (gap 10 + margin 14) */
-  border-left: 2px dashed var(--color-line);
+  bottom: -18px; /* … sampai titik berikutnya (gap 12 + margin 16 - 10) */
+  border-left: 3px dashed var(--color-sky);
 }
 .tl-item[data-done]:not(:last-child)::before {
-  border-left: 2px solid var(--color-green);
+  border-left: 3px solid var(--color-green);
   animation: grow 500ms ease-out both;
   transform-origin: top;
 }
@@ -347,15 +368,15 @@ textarea.input {
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  margin-top: 14px;
-  border: 2px solid var(--color-line);
+  width: 32px;
+  height: 32px;
+  margin-top: 16px;
+  border: 2px solid var(--color-sky);
   border-radius: var(--radius-pill);
   background: var(--color-panel);
   color: var(--color-mute);
   font-family: var(--font-display);
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -421,21 +442,25 @@ textarea.input {
   }
 }
 
-/* Bottom nav (HP, sales) */
+/* Bottom nav (HP, sales): mengambang, sudut membulat */
 .bottom-nav {
   position: fixed;
-  inset: auto 0 0;
+  inset: auto 12px calc(12px + env(safe-area-inset-bottom)) 12px;
   z-index: 20;
   display: grid;
   grid-auto-columns: 1fr;
   grid-auto-flow: column;
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--color-line);
-  background: rgb(255 255 255 / 0.96);
-  box-shadow: 0 -8px 24px -12px rgb(13 26 58 / 0.18);
+  padding: 6px;
+  border-radius: 20px;
+  background: rgb(255 255 255 / 0.97);
+  box-shadow: 0 10px 30px -6px rgb(13 26 58 / 0.22);
   backdrop-filter: blur(12px);
 }
+.bottom-nav [aria-disabled='true'] {
+  opacity: 0.45;
+}
 .bottom-nav a,
+.bottom-nav > span,
 .bottom-nav button {
   position: relative;
   display: grid;
@@ -443,10 +468,10 @@ textarea.input {
   align-content: center;
   gap: 2px;
   min-height: 52px;
-  border-radius: var(--radius-lg);
+  border-radius: 14px;
   color: var(--color-mute);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   transition:
     color 160ms ease,
     background-color 160ms ease,
@@ -471,15 +496,25 @@ textarea.input {
   margin-inline: auto;
   max-width: 760px;
 }
+/* Kepala kunjungan biru tua (mockup): penuh selebar layar di HP, kartu di desktop */
+.visit-head {
+  margin-inline: auto;
+  max-width: 760px;
+  padding: 18px 20px 20px;
+}
 @media (max-width: 599.98px) {
+  .visit-head {
+    margin: calc(-1 * clamp(20px, 3vw, 40px)) calc(-1 * max(16px, 4vw)) 0;
+    padding: 16px max(16px, 4vw) 44px;
+    border-radius: 0;
+    box-shadow: none;
+  }
   .sheet {
-    margin-inline: calc(-1 * max(16px, 4vw));
+    position: relative;
+    margin: -26px calc(-1 * max(16px, 4vw)) 0;
     padding: 10px max(16px, 4vw) 0;
-    border: 1px solid var(--color-line);
-    border-bottom: 0;
-    border-radius: 24px 24px 0 0;
-    background: var(--color-panel);
-    box-shadow: 0 -12px 32px -18px rgb(13 26 58 / 0.25);
+    border-radius: 26px 26px 0 0;
+    background: var(--color-bg);
     animation: sheet-up 380ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
   .sheet::before {
@@ -514,10 +549,91 @@ textarea.input {
   backdrop-filter: blur(10px);
 }
 @media (max-width: 599.98px) {
-  .has-bottom-nav .sheet-bar {
-    bottom: calc(64px + env(safe-area-inset-bottom));
-    padding-bottom: 12px;
+  .sheet-bar {
+    border-top: 0;
+    border-radius: 22px 22px 0 0;
   }
+  .has-bottom-nav .sheet-bar {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    padding-bottom: 14px;
+    border-radius: 22px;
+    margin-inline: -4px;
+  }
+}
+
+/* Kartu produk di panel order */
+.prod {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  background: var(--color-panel);
+  box-shadow: 0 1px 2px rgb(13 26 58 / 0.05);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.prod[data-picked] {
+  border-color: var(--color-blue);
+  box-shadow: 0 10px 22px -14px rgb(43 80 216 / 0.5);
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--color-pale);
+}
+.stepper button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  font-size: 20px;
+  font-weight: 700;
+  transition: transform 120ms ease;
+}
+.stepper button:active {
+  transform: scale(0.94);
+}
+.stepper .dec {
+  background: #ffffff;
+  color: var(--color-blue);
+}
+.stepper .inc {
+  background: var(--color-blue);
+  color: #ffffff;
+}
+.stepper input {
+  width: 42px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+/* Kartu outlet yang sudah selesai: seluruh kartu jadi tautan ke detail */
+.card-link {
+  transition: transform 120ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+.card-link:hover {
+  border-color: var(--color-sky);
+}
+.card-link:active {
+  transform: scale(0.99);
+}
+/* "Tidak ada order?" — dibuka dengan <details> */
+.no-order > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.no-order > summary::-webkit-details-marker {
+  display: none;
 }
 @media (min-width: 600px) {
   .sheet-bar {
@@ -545,10 +661,13 @@ textarea.input {
 /* Isi kartu .hero dan bar biru: utility warna diganti versi terang.
    Harus di layer utilities (sama dengan Tailwind) supaya selector yang lebih spesifik ini menang. */
 @layer utilities {
-  :is(.hero, .app-bar) .text-mute {
+  .hero .text-mute {
     color: #c9d6fa;
   }
-  :is(.hero, .app-bar) .text-ink {
+  .app-bar .text-mute {
+    color: var(--bar-sub);
+  }
+  .hero .text-ink {
     color: #ffffff;
   }
   .hero .border-line {

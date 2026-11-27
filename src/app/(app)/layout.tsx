@@ -37,7 +37,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </header>
       {/* Bottom nav dirender oleh halaman sales (bukan layout) supaya status kunjungan aktif selalu segar. */}
-      <main className={sales ? 'max-sm:pb-[calc(72px+env(safe-area-inset-bottom))]' : undefined}>{children}</main>
+      <main className={sales ? 'max-sm:pb-[calc(96px+env(safe-area-inset-bottom))]' : undefined}>{children}</main>
     </div>
   )
 }

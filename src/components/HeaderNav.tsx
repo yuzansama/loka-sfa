@@ -36,7 +36,7 @@ export function HeaderNav({ items, today, bottomNav }: { items: Item[]; today: s
               className={`flex min-h-11 items-center rounded-lg border px-[14px] text-[15px] ${
                 active
                   ? 'border-sun bg-sun font-bold text-[#0d1a3a]!'
-                  : 'border-transparent font-semibold text-[#e3eafd] hover:bg-white/10 hover:text-white'
+                  : 'border-transparent font-semibold text-(--bar-mute) hover:bg-(--bar-hover) hover:text-(--bar-fg)'
               }`}
             >
               {it.label}

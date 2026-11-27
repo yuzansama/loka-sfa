@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Icon } from './ui'
 
-/** Navigasi bawah untuk sales di HP (< 600px). */
+/** Navigasi bawah mengambang untuk sales di HP (< 600px). */
 export function BottomNav({
   activeVisitId,
   nama,
@@ -21,18 +21,20 @@ export function BottomNav({
         <Icon name="route" size={22} />
         Rute
       </Link>
-      {activeVisitId && (
-        <Link
-          href={`/kunjungan/${activeVisitId}`}
-          aria-current={pathname.startsWith('/kunjungan') ? 'page' : undefined}
-          className="text-blue!"
-        >
+      {activeVisitId ? (
+        <Link href={`/kunjungan/${activeVisitId}`} aria-current={pathname.startsWith('/kunjungan') ? 'page' : undefined}>
           <span className="relative">
             <Icon name="store" size={22} />
-            <span className="absolute -right-1 -top-1 size-2.5 rounded-pill border-2 border-bg bg-blue" aria-hidden="true" />
+            <span className="absolute -right-1 -top-1 size-2.5 rounded-pill border-2 border-white bg-blue" aria-hidden="true" />
           </span>
-          ◉ Kunjungan aktif
+          Kunjungan
+          <span className="sr-only"> (ada kunjungan aktif)</span>
         </Link>
+      ) : (
+        <span aria-disabled="true" title="Belum ada kunjungan aktif">
+          <Icon name="store" size={22} />
+          Kunjungan
+        </span>
       )}
       <form action={logout} className="grid">
         <button aria-label={`Keluar (${nama})`}>

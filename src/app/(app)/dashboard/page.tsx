@@ -73,28 +73,30 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const maxProduk = k.terlaris[0]?.nilai ?? 0
 
   const pctOf = (x: number | null) => (x === null ? null : x * 100)
-  const cards: { label: string; icon: IconName; value: number | null; kind: 'pct' | 'rupiah' | 'menit' | 'int'; sub: string; tone: string }[] = [
-    { label: 'Visit compliance', icon: 'check', value: pctOf(k.compliance), kind: 'pct', sub: `${k.dikunjungi} dari ${k.terjadwal} outlet terjadwal`, tone: 'text-green' },
-    { label: 'Strike rate', icon: 'target', value: pctOf(k.strikeRate), kind: 'pct', sub: 'kunjungan yang jadi order', tone: 'text-blue' },
-    { label: 'Total penjualan', icon: 'wallet', value: k.totalPenjualan, kind: 'rupiah', sub: `${k.order} order`, tone: 'text-orange' },
-    { label: 'Rata-rata order', icon: 'chart', value: k.rataOrder, kind: 'rupiah', sub: 'per order', tone: 'text-orange' },
-    { label: 'Durasi kunjungan', icon: 'clock', value: k.durasiMenit, kind: 'menit', sub: 'rata-rata per outlet', tone: 'text-mute' },
-    { label: 'Sedang di lapangan', icon: 'pin', value: k.diLapangan, kind: 'int', sub: 'kunjungan aktif', tone: 'text-blue' },
+  // Kartu KPI putih (total penjualan & rata-rata ada di kartu biru tua besar).
+  const cards: { label: string; icon: IconName; value: number | null; kind: 'pct' | 'menit' | 'int'; sub: string; tone: string; bar?: string }[] = [
+    { label: 'Visit compliance', icon: 'check', value: pctOf(k.compliance), kind: 'pct', sub: `${k.dikunjungi} dari ${k.terjadwal} outlet terjadwal`, tone: 'bg-[#e3f5ee] text-green', bar: 'bg-green' },
+    { label: 'Strike rate', icon: 'target', value: pctOf(k.strikeRate), kind: 'pct', sub: 'kunjungan yang jadi order', tone: 'bg-pale text-blue', bar: 'bg-blue' },
+    { label: 'Durasi kunjungan', icon: 'clock', value: k.durasiMenit, kind: 'menit', sub: 'rata-rata per outlet', tone: 'bg-pale text-mute' },
+    { label: 'Sedang di lapangan', icon: 'pin', value: k.diLapangan, kind: 'int', sub: 'kunjungan aktif', tone: 'bg-pale text-blue' },
   ]
 
   return (
     <section className="page">
       <AutoRefresh />
-      <p className="mb-1 text-[13px] leading-5 text-mute">{longDate(tanggal)}</p>
-      <h1 className="h1">
-        {k.order} order dari {k.selesai} kunjungan, total {rupiah(k.totalPenjualan)}
-      </h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="mb-1 text-[13px] leading-5 text-mute">{longDate(tanggal)}</p>
+          <h1 className="h1">
+            {k.order} order dari {k.selesai} kunjungan
+          </h1>
+        </div>
 
-      <form className="mt-4 flex flex-wrap items-end gap-[10px]" aria-label="Filter dashboard">
+      <form className="flex flex-wrap items-center gap-2" aria-label="Filter dashboard">
         <input type="hidden" name="tanggal" value={tanggal} />
-        <label className="label min-w-[160px] flex-[1_1_160px] sm:flex-none">
-          Sales
-          <select className="input" name="sales" defaultValue={salesId ?? ''}>
+        <label className="min-w-[150px] flex-[1_1_150px] sm:flex-none">
+          <span className="sr-only">Sales</span>
+          <select className="input font-semibold" name="sales" defaultValue={salesId ?? ''}>
             <option value="">Semua sales</option>
             {(salesList ?? []).map((s) => (
               <option key={s.id} value={s.id}>
@@ -103,9 +105,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             ))}
           </select>
         </label>
-        <label className="label min-w-[160px] flex-[1_1_160px] sm:flex-none">
-          Area
-          <select className="input" name="area" defaultValue={area ?? ''}>
+        <label className="min-w-[150px] flex-[1_1_150px] sm:flex-none">
+          <span className="sr-only">Area</span>
+          <select className="input font-semibold" name="area" defaultValue={area ?? ''}>
             <option value="">Semua area</option>
             {areas.map((a) => (
               <option key={a}>{a}</option>
@@ -114,27 +116,39 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </label>
         <button className="btn btn-ghost min-h-[47px]">Terapkan</button>
       </form>
+      </div>
 
-      <div className="mt-5 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
+      <div className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[14px]">
+        <div className="hero rise flex flex-col justify-between gap-3 p-[22px] min-[500px]:col-span-2">
+          <p className="flex items-center gap-2 text-[14px] font-semibold text-mute">
+            <Icon name="wallet" size={18} className="text-sun" /> Total penjualan
+          </p>
+          <p className="font-display text-[clamp(30px,5vw,40px)] font-extrabold leading-tight tracking-[-0.02em] tabular-nums">
+            <CountUp value={k.totalPenjualan} kind="rupiah" />
+          </p>
+          <p className="flex flex-wrap gap-2 text-[13px] font-semibold">
+            <span className="rounded-pill bg-white/10 px-[11px] py-[5px]">{k.order} order</span>
+            <span className="rounded-pill bg-white/10 px-[11px] py-[5px]">
+              Rata-rata {k.rataOrder === null ? '–' : rupiah(k.rataOrder)}
+            </span>
+          </p>
+        </div>
         {cards.map((c, i) => (
-          <div
-            key={c.label}
-            className={`${c.label === 'Total penjualan' ? 'hero' : 'panel'} rise px-4 py-[18px]`}
-            style={{ '--i': i } as React.CSSProperties}
-          >
+          <div key={c.label} className="panel rise flex flex-col gap-2 p-5" style={{ '--i': i + 1 } as React.CSSProperties}>
             <p className="flex items-center gap-2 text-[14px] font-semibold text-mute">
-              <span
-                className={`grid size-8 place-items-center rounded-lg border border-line bg-panel2 ${
-                  c.label === 'Total penjualan' ? 'text-sun' : c.tone
-                }`}
-              >
-                <Icon name={c.icon} size={17} />
+              <span className={`grid size-8 place-items-center rounded-[10px] ${c.tone}`}>
+                <Icon name={c.icon} size={18} />
               </span>
               {c.label}
             </p>
-            <p className="mt-2 font-display text-[30px] font-extrabold leading-[40px] tabular-nums">
+            <p className="font-display text-[30px] font-extrabold leading-[38px] tabular-nums">
               <CountUp value={c.value} kind={c.kind} />
             </p>
+            {c.bar && (
+              <span className="h-2 overflow-hidden rounded-pill bg-pale" aria-hidden="true">
+                <span className={`block h-full rounded-pill ${c.bar}`} style={{ width: `${Math.min(100, c.value ?? 0)}%` }} />
+              </span>
+            )}
             <p className="text-[13px] text-mute">{c.sub}</p>
           </div>
         ))}
@@ -160,11 +174,23 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 <tbody>
                   {k.perSales.map((s) => (
                     <tr key={s.sales_id}>
-                      <td data-label="Salesman">{s.nama}</td>
+                      <td data-label="Salesman">
+                        <span className="flex items-center gap-[10px] font-bold">
+                          <span className="grid size-8 shrink-0 place-items-center rounded-pill bg-pale text-[12px] font-extrabold text-deep" aria-hidden="true">
+                            {s.nama
+                              .split(/\s+/)
+                              .map((w) => w[0])
+                              .join('')
+                              .slice(0, 2)
+                              .toUpperCase()}
+                          </span>
+                          {s.nama}
+                        </span>
+                      </td>
                       <td data-label="Kunjungan" className="num">{s.kunjungan}</td>
                       <td data-label="Order" className="num">{s.order}</td>
                       <td data-label="Strike rate" className="num">{pct(s.strikeRate)}</td>
-                      <td data-label="Penjualan" className="num">{rupiah(s.penjualan)}</td>
+                      <td data-label="Penjualan" className="num font-extrabold">{rupiah(s.penjualan)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -180,14 +206,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <EmptyState icon="inbox" title="Belum ada order" text="Produk terlaris tampil di sini begitu ada order masuk." />
             ) : (
               k.terlaris.map((p, i) => (
-                <div key={p.product_id} className="grid grid-cols-[minmax(96px,124px)_1fr_auto] items-center gap-[10px] text-[14px]">
-                  <span>{p.nama}</span>
+                <div key={p.product_id} className="grid gap-[6px] text-[13px]">
+                  <span className="flex justify-between gap-3">
+                    <span className="min-w-0 truncate font-semibold">{p.nama}</span>
+                    <span className="num font-extrabold">{rupiah(p.nilai)}</span>
+                  </span>
                   <span className="bar" aria-hidden="true">
                     <span
                       style={{ width: `${maxProduk ? (p.nilai / maxProduk) * 100 : 0}%`, animationDelay: `${i * 70}ms` }}
                     />
                   </span>
-                  <span className="num">{rupiah(p.nilai)}</span>
                 </div>
               ))
             )}
