@@ -6,7 +6,7 @@ Stack: Next.js 16 (App Router, TypeScript strict) · Supabase (Postgres, Auth, R
 
 ## Menjalankan lokal
 
-Prasyarat: Node.js 22+ (diuji di 24), pnpm 10, Docker Desktop yang sedang jalan.
+Prasyarat: Node.js 22.18+ atau 24 (diuji di 24), pnpm 10, Docker Desktop yang sedang jalan.
 
 ```bash
 pnpm install
@@ -29,6 +29,8 @@ pnpm users:create
 # 5. App
 pnpm dev            # http://localhost:3000
 ```
+
+Craft Anything hanya bisa membandingkan situs statis, jadi cek tampilan app ini dilakukan manual: jalankan `pnpm dev` (konfigurasi "app" di `.claude/launch.json`), login, lalu bandingkan `/rute`, `/kunjungan/…`, `/dashboard`, `/master/*` dengan prototype di 390px dan 1280px.
 
 Supabase Studio lokal: http://127.0.0.1:54323 · Mailpit (email lokal): http://127.0.0.1:54324
 
@@ -86,14 +88,14 @@ src/app/(app)/master   outlet & produk (admin)
 
 ## Status Fase 1 (bagian 10)
 
-- [x] Sales login → rute hari ini sesuai hari (WIB) & outlet yang di-assign
-- [x] Check-in → order → check-out tersimpan; total di DB = hitungan server (`pnpm check:db`)
+- [ ] Sales login → rute hari ini sesuai hari (WIB) & outlet yang di-assign — kode & query siap, **belum dicoba di browser** (cek dengan `pnpm dev`)
+- [x] Check-in → order → check-out tersimpan; total di DB = hitungan server (`pnpm check:db`, lewat API database; alur tombol di UI belum dicoba di browser)
 - [x] Tidak bisa check-in dua outlet sekaligus
 - [x] Check-out tanpa order wajib alasan
 - [x] Sales A tidak bisa melihat/mengubah kunjungan sales B (`pnpm check:db`)
 - [x] KPI dashboard dengan unit test (`pnpm test`, angka sama dengan contoh prototype)
 - [x] Admin CRUD outlet & produk; sales/supervisor tidak bisa
-- [x] Layout mobile-first: 360px sampai desktop, tabel jadi kartu di bawah 600px
+- [ ] Layout mobile-first: 360px sampai desktop, tabel jadi kartu di bawah 600px — dibuat dari ukuran prototype, **belum dicek di browser**
 - [ ] Deploy Vercel — **sengaja belum** (instruksi: Supabase lokal saja, tanpa cloud/Vercel)
 
 ## Beda dengan prototype (disengaja)

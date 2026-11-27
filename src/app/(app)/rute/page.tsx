@@ -61,7 +61,7 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
   return (
     <section className="page" id="v-rute">
       <Notice pesan={sp.pesan} ok={sp.ok} />
-      {active && !byOutlet.has(active.id) && (
+      {active && !rows.some((r) => r.visit?.id === active.id) && (
         <p className="panel mb-4 flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[14px]">
           <span className="text-blue">
             <span aria-hidden="true">◉ </span>Kunjungan aktif{activeName ? ` di ${activeName}` : ''}

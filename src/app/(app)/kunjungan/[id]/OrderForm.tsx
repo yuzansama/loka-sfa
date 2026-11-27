@@ -74,6 +74,8 @@ export function OrderForm({
                     inputMode="numeric"
                     value={n}
                     onChange={(e) => set(p.id, parseInt(e.target.value.replace(/\D/g, ''), 10))}
+                    // Enter di qty tidak boleh langsung check-out (submit implisit = tombol pertama)
+                    onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
                     aria-label={`Qty ${p.nama}`}
                   />
                   <button type="button" className="btn btn-ghost w-11 px-0" onClick={() => set(p.id, n + 1)} aria-label="Tambah">
