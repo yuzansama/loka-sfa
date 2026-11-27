@@ -123,8 +123,15 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
             {isToday ? `${greetingWIB()}, ${profile.nama}` : 'Rute kunjungan'}
           </h1>
           <p className="mt-1 text-[14px] text-mute">
-            <span className="text-ink">{selesai}</span> dari {outlets.length} outlet selesai
-            {extraVisits.length > 0 && ` · ${extraVisits.length} luar rute`}
+            <span className="whitespace-nowrap">
+              <span className="text-ink">{selesai}</span> dari {outlets.length} outlet selesai
+            </span>
+            {extraVisits.length > 0 && (
+              <>
+                {' '}
+                <span className="whitespace-nowrap">· {extraVisits.length} luar rute</span>
+              </>
+            )}
           </p>
         </div>
         <div className="grid min-w-[150px] gap-[2px] rounded-lg border border-line bg-panel2 px-4 py-3 max-sm:flex-1">
@@ -166,8 +173,13 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
                       {outlet.nama}
                     </h3>
                     <p className="text-[14px] leading-[22px] text-mute">
-                      {outlet.area} · {outlet.tipe}
-                      {luar && ' · luar rute'}
+                      {outlet.area} · <span className="whitespace-nowrap">{outlet.tipe}</span>
+                      {luar && (
+                        <>
+                          {' '}
+                          <span className="whitespace-nowrap">· luar rute</span>
+                        </>
+                      )}
                     </p>
                     <div className="mt-[6px] flex flex-wrap items-center gap-2">
                       <StatusChip state={state} extra={state === 'order' ? rupiah(visit!.total) : undefined} />
