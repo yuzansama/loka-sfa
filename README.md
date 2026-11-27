@@ -98,6 +98,16 @@ src/app/(app)/master   outlet & produk (admin)
 - [ ] Layout mobile-first: 360px sampai desktop, tabel jadi kartu di bawah 600px — dibuat dari ukuran prototype, **belum dicek di browser**
 - [ ] Deploy Vercel — **sengaja belum** (instruksi: Supabase lokal saja, tanpa cloud/Vercel)
 
+## Desain
+
+Desain sendiri di atas token prototype (dark theme, Okabe-Ito, Inter Tight + Inter, status ikon + teks, target sentuh 44px):
+
+- **Rute**: kartu ringkasan (sapaan sesuai jam WIB, cincin progres SVG, total order) dan timeline vertikal: titik per outlet di garis putus-putus yang jadi garis hijau setelah outlet selesai; kunjungan aktif diberi glow biru.
+- **Kunjungan**: bottom sheet di HP, panel tengah di desktop; bar total + "Simpan order & check-out" menempel di bawah layar.
+- **HP < 600px (sales)**: navigasi bawah (Rute, Kunjungan aktif, Keluar); header atas ringkas.
+- **Dashboard**: kartu KPI berikon dengan angka hitung naik, bar terlaris membulat, skeleton shimmer saat memuat.
+- Animasi hanya CSS (kecuali hitung naik KPI) dan mati otomatis bila `prefers-reduced-motion`. Tanpa dependency baru; class custom ada di `@layer components` pada `globals.css`.
+
 ## Beda dengan prototype (disengaja)
 
 - Halaman **/login** baru; banner "Mode demo lokal" dihapus.
