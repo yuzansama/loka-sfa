@@ -14,6 +14,53 @@ export function Logo() {
   )
 }
 
+// Ikon garis sederhana milik sendiri (24×24, stroke currentColor).
+const ICONS = {
+  route: 'M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM8 17h3m3 0h1a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h4',
+  store: 'M4 10v9h16v-9M3 6l2-3h14l2 3v1a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0V6ZM10 19v-5h4v5',
+  logout: 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10',
+  check: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8 12.5l2.5 2.5L16 9.5',
+  target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 12h.01',
+  wallet: 'M4 7a2 2 0 0 1 2-2h11v4M4 7v10a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2ZM16 14h.01',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3 2',
+  pin: 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11ZM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
+  inbox: 'M3 13h5l1.5 3h5L16 13h5M5 5h14l2 8v6H3v-6l2-8Z',
+} as const
+export type IconName = keyof typeof ICONS
+
+export function Icon({ name, size = 20, className }: { name: IconName; size?: number; className?: string }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d={ICONS[name]} />
+    </svg>
+  )
+}
+
+/** Empty state ramah dengan ikon. */
+export function EmptyState({ icon, title, text }: { icon: IconName; title: string; text?: string }) {
+  return (
+    <div className="grid justify-items-center gap-2 px-4 py-8 text-center">
+      <span className="grid size-14 place-items-center rounded-pill border border-line bg-panel2 text-mute">
+        <Icon name={icon} size={26} />
+      </span>
+      <p className="font-display text-[17px] font-semibold">{title}</p>
+      {text && <p className="max-w-[320px] text-[14px] text-mute">{text}</p>}
+    </div>
+  )
+}
+
 export type VisitState = 'belum' | 'aktif' | 'order' | 'tidak'
 
 const STATUS: Record<VisitState, { icon: string; text: string; cls: string }> = {
