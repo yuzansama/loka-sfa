@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 
 type Item = { href: string; label: string }
 
-export function HeaderNav({ items, today }: { items: Item[]; today: string }) {
+export function HeaderNav({ items, today, bottomNav }: { items: Item[]; today: string; bottomNav: boolean }) {
   const pathname = usePathname()
   const params = useSearchParams()
   const router = useRouter()
@@ -24,7 +24,7 @@ export function HeaderNav({ items, today }: { items: Item[]; today: string }) {
 
   return (
     <>
-      <nav aria-label="Menu utama" className="flex gap-1">
+      <nav aria-label="Menu utama" className={`flex gap-1 ${bottomNav ? 'max-sm:hidden' : ''}`}>
         {items.map((it) => {
           const base = it.href.split('/').slice(0, 2).join('/')
           const active = pathname.startsWith(base) || (base === '/rute' && pathname.startsWith('/kunjungan'))
@@ -44,11 +44,11 @@ export function HeaderNav({ items, today }: { items: Item[]; today: string }) {
       </nav>
       {showDate && (
         <label className="flex items-center gap-2 text-[13px] text-mute">
-          Tanggal
+          <span className="max-sm:sr-only">Tanggal</span>
           <input
             id="date"
             type="date"
-            className="input h-[49px] w-[169px] px-[13px]"
+            className="input h-11 w-[156px] px-3 sm:w-[169px]"
             value={tanggal}
             onChange={(e) => changeDate(e.target.value)}
           />

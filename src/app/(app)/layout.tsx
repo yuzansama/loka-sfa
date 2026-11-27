@@ -18,24 +18,26 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const profile = await getProfile()
   if (!profile) redirect('/login')
+  const sales = profile.role === 'sales'
 
   return (
-    <>
-      <header className="sticky top-0 z-10 border-b border-line bg-[#0e1320e0] backdrop-blur">
-        <div className="page-x flex flex-wrap items-center gap-[10px] py-[10px]">
+    <div className={sales ? 'has-bottom-nav' : undefined}>
+      <header className="sticky top-0 z-10 border-b border-line bg-[#0e1320e0] backdrop-blur-md">
+        <div className="page-x flex flex-wrap items-center gap-[10px] py-2 sm:py-[10px]">
           <div className="flex-1">
             <Logo />
           </div>
           <Suspense>
-            <HeaderNav items={NAV[profile.role]} today={todayWIB()} />
+            <HeaderNav items={NAV[profile.role]} today={todayWIB()} bottomNav={sales} />
           </Suspense>
-          <form action={logout} className="flex items-center gap-2">
+          <form action={logout} className={`flex items-center gap-2 ${sales ? 'max-sm:hidden' : ''}`}>
             <span className="text-[13px] text-mute">{profile.nama}</span>
             <button className="btn btn-soft text-[15px]">Keluar</button>
           </form>
         </div>
       </header>
-      <main>{children}</main>
-    </>
+      {/* Bottom nav dirender oleh halaman sales (bukan layout) supaya status kunjungan aktif selalu segar. */}
+      <main className={sales ? 'max-sm:pb-[calc(72px+env(safe-area-inset-bottom))]' : undefined}>{children}</main>
+    </div>
   )
 }
