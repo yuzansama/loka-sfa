@@ -1,9 +1,10 @@
-import { StatusChip, visitState } from '@/components/ui'
+import { EmptyState, Icon, StatusChip, visitState, type IconName } from '@/components/ui'
 import { requireRole } from '@/lib/auth'
 import { dayOfWeek, longDate, pickDate, rupiah, timeWIB } from '@/lib/format'
 import { computeKpi, type KpiVisit } from '@/lib/kpi'
 import { createClient } from '@/lib/supabase/server'
 import { AutoRefresh } from './AutoRefresh'
+import { CountUp } from './CountUp'
 
 export const metadata = { title: 'Dashboard · RuteSales SFA' }
 
@@ -71,13 +72,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const areas = [...new Set((areaRows ?? []).map((a) => a.area as string))]
   const maxProduk = k.terlaris[0]?.nilai ?? 0
 
-  const cards = [
-    { label: 'Visit compliance', value: pct(k.compliance), sub: `${k.dikunjungi} dari ${k.terjadwal} outlet terjadwal` },
-    { label: 'Strike rate', value: pct(k.strikeRate), sub: 'kunjungan yang jadi order' },
-    { label: 'Total penjualan', value: rupiah(k.totalPenjualan), sub: `${k.order} order` },
-    { label: 'Rata-rata order', value: k.rataOrder === null ? '–' : rupiah(k.rataOrder), sub: 'per order' },
-    { label: 'Durasi kunjungan', value: k.durasiMenit === null ? '–' : `${k.durasiMenit} mnt`, sub: 'rata-rata per outlet' },
-    { label: 'Sedang di lapangan', value: String(k.diLapangan), sub: 'kunjungan aktif' },
+  const pctOf = (x: number | null) => (x === null ? null : x * 100)
+  const cards: { label: string; icon: IconName; value: number | null; kind: 'pct' | 'rupiah' | 'menit' | 'int'; sub: string; tone: string }[] = [
+    { label: 'Visit compliance', icon: 'check', value: pctOf(k.compliance), kind: 'pct', sub: `${k.dikunjungi} dari ${k.terjadwal} outlet terjadwal`, tone: 'text-green' },
+    { label: 'Strike rate', icon: 'target', value: pctOf(k.strikeRate), kind: 'pct', sub: 'kunjungan yang jadi order', tone: 'text-blue' },
+    { label: 'Total penjualan', icon: 'wallet', value: k.totalPenjualan, kind: 'rupiah', sub: `${k.order} order`, tone: 'text-orange' },
+    { label: 'Rata-rata order', icon: 'chart', value: k.rataOrder, kind: 'rupiah', sub: 'per order', tone: 'text-orange' },
+    { label: 'Durasi kunjungan', icon: 'clock', value: k.durasiMenit, kind: 'menit', sub: 'rata-rata per outlet', tone: 'text-mute' },
+    { label: 'Sedang di lapangan', icon: 'pin', value: k.diLapangan, kind: 'int', sub: 'kunjungan aktif', tone: 'text-blue' },
   ]
 
   return (
@@ -114,10 +116,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </form>
 
       <div className="mt-5 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
-        {cards.map((c) => (
-          <div key={c.label} className="panel px-4 py-[18px]">
-            <p className="text-[14px] text-mute">{c.label}</p>
-            <p className="num text-left font-display text-[30px] font-bold leading-[38px]">{c.value}</p>
+        {cards.map((c, i) => (
+          <div key={c.label} className="panel rise px-4 py-[18px]" style={{ '--i': i } as React.CSSProperties}>
+            <p className="flex items-center gap-2 text-[14px] text-mute">
+              <span className={`grid size-8 place-items-center rounded-lg border border-line bg-panel2 ${c.tone}`}>
+                <Icon name={c.icon} size={17} />
+              </span>
+              {c.label}
+            </p>
+            <p className="mt-2 font-display text-[32px] font-bold leading-[40px] tabular-nums">
+              <CountUp value={c.value} kind={c.kind} />
+            </p>
             <p className="text-[13px] text-mute">{c.sub}</p>
           </div>
         ))}
@@ -128,7 +137,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <h2 className="h2 mb-3">Per salesman</h2>
           <div className="panel px-4 py-1">
             {k.perSales.length === 0 ? (
-              <p className="py-3 text-[14px] text-mute">Belum ada kunjungan selesai.</p>
+              <EmptyState icon="route" title="Belum ada kunjungan selesai" text="Angka per salesman muncul setelah check-out pertama." />
             ) : (
               <table className="table stack">
                 <thead>
@@ -160,13 +169,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <h2 className="h2 mb-3">Produk terlaris</h2>
           <div className="panel grid gap-4 p-4">
             {k.terlaris.length === 0 ? (
-              <p className="text-[14px] text-mute">Belum ada order.</p>
+              <EmptyState icon="inbox" title="Belum ada order" text="Produk terlaris tampil di sini begitu ada order masuk." />
             ) : (
-              k.terlaris.map((p) => (
+              k.terlaris.map((p, i) => (
                 <div key={p.product_id} className="grid grid-cols-[minmax(96px,124px)_1fr_auto] items-center gap-[10px] text-[14px]">
                   <span>{p.nama}</span>
-                  <span className="h-[18px] overflow-hidden rounded-sm bg-panel2" aria-hidden="true">
-                    <span className="block h-full bg-orange" style={{ width: `${maxProduk ? (p.nilai / maxProduk) * 100 : 0}%` }} />
+                  <span className="bar" aria-hidden="true">
+                    <span
+                      style={{ width: `${maxProduk ? (p.nilai / maxProduk) * 100 : 0}%`, animationDelay: `${i * 70}ms` }}
+                    />
                   </span>
                   <span className="num">{rupiah(p.nilai)}</span>
                 </div>
@@ -179,7 +190,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <h2 className="h2 mb-3 mt-7">Log kunjungan</h2>
       <div className="panel px-4 py-1">
         {rows.length === 0 ? (
-          <p className="py-3 text-[14px] text-mute">Belum ada kunjungan pada tanggal ini.</p>
+          <EmptyState icon="pin" title="Belum ada kunjungan" text="Log terisi otomatis saat sales check-in. Halaman ini menyegarkan diri tiap 30 detik." />
         ) : (
           <table className="table stack">
             <thead>
