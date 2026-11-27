@@ -1,12 +1,14 @@
 // Uji aturan bisnis & RLS di Supabase LOKAL (HANDOVER.md bagian 10), lewat API
-// yang sama dengan app, login sebagai user test. Jalankan: pnpm check:db
-// Butuh: `pnpm users:create` sudah dijalankan. Data uji dibersihkan di akhir.
+// yang sama dengan app, login sebagai user test. Jalankan: pnpm check:db <kode-company> [--domain demo.test]
+// Butuh: `pnpm users:create` sudah dijalankan untuk company itu. Data uji dibersihkan di akhir.
 import assert from 'node:assert/strict'
 import { createClient } from '@supabase/supabase-js'
+import { emailDomain, loadTenant } from './_tenant.mjs'
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-const anon = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-const service = process.env.SUPABASE_SERVICE_ROLE_KEY
+const tenant = loadTenant()
+const url = tenant.url
+const anon = tenant.key
+const service = tenant.service
 const password = process.env.TEST_USER_PASSWORD
 const opts = { auth: { persistSession: false } }
 
@@ -18,10 +20,11 @@ async function as(email) {
 }
 
 const admin = createClient(url, service, opts)
-const A = await as('sales.a@rutesales.test')
-const B = await as('sales.b@rutesales.test')
-const SPV = await as('supervisor@rutesales.test')
-const ADM = await as('admin@rutesales.test')
+const d = emailDomain()
+const A = await as(`sales.a@${d}`)
+const B = await as(`sales.b@${d}`)
+const SPV = await as(`supervisor@${d}`)
+const ADM = await as(`admin@${d}`)
 const created = []
 let ok = 0
 const step = async (name, fn) => {

@@ -123,7 +123,9 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
         <div className="flex items-center gap-4">
         <ProgressRing done={selesai} total={outlets.length} />
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] leading-5 text-mute">{longDate(tanggal)}</p>
+          <p className="text-[13px] leading-5 text-mute">
+            <span className="font-semibold text-sun">{profile.company}</span> · {longDate(tanggal)}
+          </p>
           <h1 className="font-display text-[clamp(22px,4.2vw,32px)] font-extrabold leading-tight tracking-[-0.02em]">
             {isToday ? `${greetingWIB()}, ${profile.nama}` : 'Rute kunjungan'}
           </h1>

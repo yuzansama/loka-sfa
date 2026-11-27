@@ -1,12 +1,15 @@
 import { redirect } from 'next/navigation'
 import { cache } from 'react'
-import { createClient } from './supabase/server'
+import { cookies } from 'next/headers'
+import { clientFor, currentTenant } from './supabase/server'
 
 export type Role = 'sales' | 'supervisor' | 'admin'
-export type Profile = { id: string; nama: string; role: Role }
+export type Profile = { id: string; nama: string; role: Role; company: string }
 
 export const getProfile = cache(async (): Promise<Profile | null> => {
-  const supabase = await createClient()
+  const tenant = await currentTenant()
+  if (!tenant) return null
+  const supabase = clientFor(tenant, await cookies())
   const { data: auth } = await supabase.auth.getUser()
   if (!auth.user) return null
   const { data } = await supabase
@@ -15,7 +18,7 @@ export const getProfile = cache(async (): Promise<Profile | null> => {
     .eq('id', auth.user.id)
     .eq('aktif', true)
     .maybeSingle()
-  return data as Profile | null
+  return data ? { ...(data as Omit<Profile, 'company'>), company: tenant.nama } : null
 })
 
 export const homeFor = (role: Role) => (role === 'sales' ? '/rute' : '/dashboard')

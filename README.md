@@ -4,30 +4,57 @@ Web app SFA untuk distributor FMCG: sales melihat rute & mengambil order, superv
 
 Stack: Next.js 16 (App Router, TypeScript strict) · Supabase (Postgres, Auth, RLS) · Tailwind CSS 4 · Zod · pnpm.
 
+## Multi-company: satu database per company
+
+Setiap company punya **project Supabase sendiri**, jadi datanya terpisah fisik dan tidak mungkin tercampur.
+Di halaman login, user mengisi **kode perusahaan** (mis. `loka`), email, dan password. App lalu memakai
+database company itu untuk seluruh sesi.
+
+- Daftar company ada di env `TENANTS` (`.env.local`, hanya server): kode, nama, URL, dan publishable key. Service-role key **tidak** disimpan di sana, cuma dipakai script admin lewat `.env.scripts.local`.
+- Cookie sesi Supabase dinamai per company (`sb-<kode>-auth-token`), dan token hanya diterima kalau diterbitkan Auth milik company itu (klaim `iss`). Menukar cookie company akan langsung mengarahkan ke login.
+- Outlet & produk hanya bisa dibaca user yang punya profil aktif di database company itu (migration `20261128100000`).
+- Pesan error login sama untuk kode, email, dan password yang salah, supaya form tidak bisa dipakai menebak company.
+- `pnpm check:isolation loka demo --domain-b demo.test` menguji semua hal di atas terhadap app yang sedang jalan.
+
+### Menambah company baru (production)
+
+1. Buat project Supabase baru untuk company itu (region Singapore). Tiap project ada biayanya sendiri di Supabase.
+2. Terapkan migration ke database-nya:
+   `pnpm exec supabase db push --yes --remote="postgresql://postgres:<password>@<host>:5432/postgres"`
+3. Matikan sign up di Auth project itu, lalu tambahkan domain app ke Site URL / Redirect URLs.
+4. Tambahkan entri `{"code","nama","url","key"}` ke `TENANTS` di Vercel (env server, tanpa `NEXT_PUBLIC_`) dan redeploy.
+5. Buat admin pertama: Studio project itu → Authentication → Add user, lalu jalankan `update profiles set nama=…, role='admin' …` di SQL Editor.
+6. Berikan kode perusahaan ke company itu.
+
+Batasan: daftar company di env var cocok untuk puluhan company. Kalau sudah ratusan, pindahkan ke tabel di
+satu project Supabase "control plane" (atau Vercel Edge Config); resolver di `src/lib/tenants.ts` tetap sama.
+
 ## Menjalankan lokal
 
 Prasyarat: Node.js 22.18+ atau 24 (diuji di 24), pnpm 10, Docker Desktop yang sedang jalan.
+Lokal memakai dua stack Supabase: `loka` (port 54321, seed Jember) dan `demo` (port 55321, seed Surabaya).
 
 ```bash
 pnpm install
 
-# 1. Supabase lokal (pertama kali mengunduh image Docker, agak lama)
-pnpm exec supabase start
+# 1. Supabase lokal company "loka" + migration + seed (menghapus isi database lokal)
+pnpm db:start
+pnpm db:reset
 
-# 2. Env: salin contoh lalu isi kunci dari output `pnpm exec supabase status`
-cp .env.example .env.local
-#   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "Publishable key"
-#   SUPABASE_SERVICE_ROLE_KEY            = "Secret key" (hanya server/script)
-#   TEST_USER_PASSWORD                   = password pilihan Anda (min. 8 karakter)
+# 2. Supabase lokal company "demo": start, migration, seed
+pnpm db:start:demo
+pnpm exec supabase db push --yes --remote="postgresql://postgres:postgres@127.0.0.1:55322/postgres"
+docker exec -i supabase_db_loka-sfa-demo psql -U postgres < supabase-demo/supabase/seed.sql
 
-# 3. Migration + seed (bagian 8) — menghapus isi database lokal
-pnpm exec supabase db reset
+# 3. Env: lihat .env.example. Isi .env.local (TENANTS) dan .env.scripts.local (service key + TEST_USER_PASSWORD)
+#    dari `pnpm exec supabase status` dan `pnpm exec supabase status --workdir supabase-demo`.
 
-# 4. User test per role + assign outlet ke Sales A
-pnpm users:create
+# 4. User test per company
+pnpm users:create loka
+pnpm users:create demo --domain demo.test
 
 # 5. App
-pnpm dev            # http://localhost:3000
+pnpm dev            # http://localhost:3000, login dengan kode perusahaan loka atau demo
 ```
 
 Craft Anything hanya bisa membandingkan situs statis, jadi cek tampilan app ini dilakukan manual: jalankan `pnpm dev` (konfigurasi "app" di `.claude/launch.json`), login, lalu bandingkan `/rute`, `/kunjungan/…`, `/dashboard`, `/master/*` dengan prototype di 390px dan 1280px.
@@ -36,7 +63,7 @@ Supabase Studio lokal: http://127.0.0.1:54323 · Mailpit (email lokal): http://1
 
 ### User test per role
 
-`pnpm users:create` membuat user berikut (password = `TEST_USER_PASSWORD` di `.env.local`, tidak pernah di-commit). Aman dijalankan ulang.
+`pnpm users:create <kode>` membuat user berikut (password = `TEST_USER_PASSWORD` di `.env.scripts.local`, tidak pernah di-commit). Aman dijalankan ulang. Company `loka` memakai domain `rutesales.test`; company `demo` memakai `--domain demo.test` (mis. `sales.a@demo.test`).
 
 | Email | Role | Setelah login |
 |---|---|---|
@@ -60,7 +87,9 @@ Pendaftaran mandiri (sign up) dimatikan di `supabase/config.jsonc`; user hanya d
 | `pnpm dev` / `pnpm build` / `pnpm start` | Next.js |
 | `pnpm lint` | ESLint (config Next.js + TypeScript) |
 | `pnpm test` | Unit test fungsi KPI (`src/lib/kpi.test.ts`, `node --test`) |
-| `pnpm check:db` | Uji aturan bisnis & RLS ke Supabase lokal sebagai user test (butuh `users:create`) |
+| `pnpm check:db <kode> [--domain d]` | Uji aturan bisnis & RLS ke database satu company sebagai user test (butuh `users:create`) |
+| `pnpm check:isolation loka demo --domain-b demo.test` | Uji pemisahan antar company (login silang, token replay, cookie ditukar, sesi bersamaan); butuh app jalan |
+| `pnpm db:start:demo` | Stack Supabase lokal kedua (company demo) |
 | `pnpm db:reset` | Ulang migration + seed |
 
 ## Struktur
@@ -88,25 +117,25 @@ src/app/(app)/master   outlet & produk (admin)
 
 ## Status Fase 1 (bagian 10)
 
-- [ ] Sales login → rute hari ini sesuai hari (WIB) & outlet yang di-assign — kode & query siap, **belum dicoba di browser** (cek dengan `pnpm dev`)
-- [x] Check-in → order → check-out tersimpan; total di DB = hitungan server (`pnpm check:db`, lewat API database; alur tombol di UI belum dicoba di browser)
+- [x] Sales login → rute hari ini sesuai hari (WIB) & outlet yang di-assign (dicek di browser untuk company loka & demo)
+- [x] Check-in → order → check-out tersimpan; total di DB = hitungan server (`pnpm check:db` + dicoba lewat UI)
 - [x] Tidak bisa check-in dua outlet sekaligus
 - [x] Check-out tanpa order wajib alasan
 - [x] Sales A tidak bisa melihat/mengubah kunjungan sales B (`pnpm check:db`)
 - [x] KPI dashboard dengan unit test (`pnpm test`, angka sama dengan contoh prototype)
 - [x] Admin CRUD outlet & produk; sales/supervisor tidak bisa
-- [ ] Layout mobile-first: 360px sampai desktop, tabel jadi kartu di bawah 600px — dibuat dari ukuran prototype, **belum dicek di browser**
+- [x] Layout mobile-first: dicek di 360, 390, 768 dan 1280px tanpa elemen yang melebar ke samping
 - [ ] Deploy Vercel — **sengaja belum** (instruksi: Supabase lokal saja, tanpa cloud/Vercel)
 
 ## Desain
 
-Desain sendiri di atas token prototype (dark theme, Okabe-Ito, Inter Tight + Inter, status ikon + teks, target sentuh 44px):
+Tema terang dengan palet brand **Loka Global Pacific** (sama dengan lokaglobalpacific.com) dan font Montserrat; mockup acuan ada di Design canvas "RuteSales redesign terang". Ini mengganti aturan "dark theme saja" + Inter di HANDOVER bagian 6 atas permintaan owner.
 
-- **Rute**: kartu ringkasan (sapaan sesuai jam WIB, cincin progres SVG, total order) dan timeline vertikal: titik per outlet di garis putus-putus yang jadi garis hijau setelah outlet selesai; kunjungan aktif diberi glow biru.
-- **Kunjungan**: bottom sheet di HP, panel tengah di desktop; bar total + "Simpan order & check-out" menempel di bawah layar.
-- **HP < 600px (sales)**: navigasi bawah (Rute, Kunjungan aktif, Keluar); header atas ringkas.
-- **Dashboard**: kartu KPI berikon dengan angka hitung naik, bar terlaris membulat, skeleton shimmer saat memuat.
-- Animasi hanya CSS (kecuali hitung naik KPI) dan mati otomatis bila `prefers-reduced-motion`. Tanpa dependency baru; class custom ada di `@layer components` pada `globals.css`.
+- Token di `src/app/globals.css`: deep `#1A33B0`, primary `#2B50D8`, kuning `#F5B800`, teks `#0D1A3A`. Status Order/Tanpa order tetap hijau `#00785A` & oranye-merah `#B54A00` (Okabe-Ito versi gelap) dan selalu ikon + teks.
+- **Rute (HP)**: header terang, kartu biru tua (cincin progres, order hari ini, strike rate), timeline outlet, navigasi bawah mengambang.
+- **Kunjungan**: kepala biru tua + sheet terang; kartu produk dengan "+ Tambah" / stepper bulat; bar total menempel di bawah; "Tidak ada order?" bisa dibuka-tutup.
+- **Dashboard**: bar biru tua seperti navbar Loka, kartu besar total penjualan, kartu KPI dengan bar progres, avatar inisial salesman.
+- Animasi hanya CSS (kecuali hitung naik KPI) dan mati bila `prefers-reduced-motion`. Class custom di `@layer components`.
 
 ## Beda dengan prototype (disengaja)
 

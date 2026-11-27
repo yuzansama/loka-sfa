@@ -31,7 +31,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <HeaderNav items={NAV[profile.role]} today={todayWIB()} bottomNav={sales} />
           </Suspense>
           <form action={logout} className={`flex items-center gap-2 ${sales ? 'max-sm:hidden' : ''}`}>
-            <span className="text-[13px] text-mute">{profile.nama}</span>
+            <span className="grid text-right text-[13px] leading-tight text-mute">
+              <span>{profile.nama}</span>
+              <span className="font-semibold">{profile.company}</span>
+            </span>
             <button className="btn btn-on-deep text-[15px]">Keluar</button>
           </form>
         </div>

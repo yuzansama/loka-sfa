@@ -1,38 +1,60 @@
 'use server'
 
+import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { homeFor, type Role } from '@/lib/auth'
-import { createClient } from '@/lib/supabase/server'
+import { clientFor, currentTenant } from '@/lib/supabase/server'
+import { CODE_PATTERN, findTenant, TENANT_COOKIE } from '@/lib/tenants'
+
+// Satu pesan untuk kode perusahaan / email / password yang salah, supaya form login
+// tidak bisa dipakai menebak company mana saja yang terdaftar.
+const GAGAL = 'Kode perusahaan, email, atau password salah'
 
 const LoginSchema = z.object({
-  email: z.email({ error: 'Email tidak valid' }),
-  password: z.string().min(1, { error: 'Password wajib diisi' }),
+  company: z.string().trim().toLowerCase().regex(CODE_PATTERN),
+  email: z.email(),
+  password: z.string().min(1),
 })
+
+const fail = (msg = GAGAL) => redirect(`/login?pesan=${encodeURIComponent(msg)}`)
 
 export async function login(formData: FormData) {
   const parsed = LoginSchema.safeParse(Object.fromEntries(formData))
-  if (!parsed.success) redirect(`/login?pesan=${encodeURIComponent(parsed.error.issues[0].message)}`)
+  if (!parsed.success) fail()
+  const { company, email, password } = parsed.data!
+  const tenant = findTenant(company)
+  if (!tenant) fail()
 
-  const supabase = await createClient()
-  const { data, error } = await supabase.auth.signInWithPassword(parsed.data)
-  if (error) redirect(`/login?pesan=${encodeURIComponent('Email atau password salah')}`)
+  const cookieStore = await cookies()
+  const supabase = clientFor(tenant!, cookieStore)
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+  if (error) fail()
 
   const { data: profile } = await supabase
     .from('profiles')
     .select('role')
-    .eq('id', data.user.id)
+    .eq('id', data.user!.id)
     .eq('aktif', true)
     .maybeSingle()
   if (!profile) {
     await supabase.auth.signOut()
-    redirect(`/login?pesan=${encodeURIComponent('Akun tidak aktif. Hubungi admin.')}`)
+    fail('Akun tidak aktif. Hubungi admin perusahaan Anda.')
   }
-  redirect(homeFor(profile.role as Role))
+
+  // Company yang dipakai request berikutnya. Juga dipakai mengisi ulang kode di form login.
+  cookieStore.set(TENANT_COOKIE, tenant!.code, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: 60 * 60 * 24 * 90,
+  })
+  redirect(homeFor(profile!.role as Role))
 }
 
 export async function logout() {
-  const supabase = await createClient()
-  await supabase.auth.signOut()
+  const tenant = await currentTenant()
+  if (tenant) await clientFor(tenant, await cookies()).auth.signOut()
   redirect('/login')
 }
