@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { EmptyState, Icon } from '@/components/ui'
 import { ALASAN, rupiah } from '@/lib/format'
 import { lineSubtotal } from '@/lib/kpi'
 
@@ -38,61 +39,75 @@ export function OrderForm({
   const items = Object.entries(qty)
     .filter(([, n]) => n > 0)
     .map(([product_id, n]) => ({ product_id, qty: n }))
+  const jumlah = items.reduce((s, it) => s + it.qty, 0)
 
   return (
-    <form action={action} className="mt-[22px] grid gap-[18px]">
+    <form action={action} className="mt-5 grid gap-4">
       <input type="hidden" name="visit_id" value={visitId} />
       <input type="hidden" name="items" value={JSON.stringify(items)} />
 
-      <div className="panel px-4 py-2">
-        <h2 className="sr-only">Produk</h2>
-        <ul>
-          {products.map((p) => {
-            const n = qty[p.id] ?? 0
-            return (
-              <li
-                key={p.id}
-                className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 border-b border-line py-3 last:border-0 sm:grid-cols-[1fr_auto_120px]"
-              >
-                <div className="min-w-0">
-                  <p className="text-[16px] font-semibold">{p.nama}</p>
-                  <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-mute">
-                    {p.sku} · {rupiah(p.harga)}
-                    {p.promo_pct > 0 && (
-                      <span className="rounded-sm border border-yellow px-[6px] text-[12px] font-semibold text-yellow">
-                        Promo {p.promo_pct}%
+      <div className="rounded-xl border border-line bg-panel2/40 px-3 py-1 sm:px-4">
+        <h2 className="flex items-center gap-2 pb-1 pt-3 text-[13px] font-medium uppercase tracking-[0.06em] text-mute">
+          <Icon name="store" size={16} /> Produk
+        </h2>
+        {products.length === 0 ? (
+          <EmptyState icon="inbox" title="Belum ada produk aktif" text="Minta admin menambah produk di Master data." />
+        ) : (
+          <ul>
+            {products.map((p, i) => {
+              const n = qty[p.id] ?? 0
+              return (
+                <li
+                  key={p.id}
+                  style={{ '--i': i } as React.CSSProperties}
+                  className={`rise -mx-2 grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 rounded-lg border-b border-line px-2 py-3 transition-colors last:border-0 sm:grid-cols-[1fr_auto_120px] ${
+                    n > 0 ? 'bg-blue/[0.07]' : ''
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-[16px] font-semibold">{p.nama}</p>
+                    <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-mute">
+                      <span className="tabular-nums">
+                        {p.sku} · {rupiah(p.harga)}
                       </span>
-                    )}
+                      {p.promo_pct > 0 && (
+                        <span className="rounded-pill border border-yellow px-[7px] text-[12px] font-semibold text-yellow">
+                          Promo {p.promo_pct}%
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1" role="group" aria-label={`Jumlah ${p.nama}`}>
+                    <button
+                      type="button"
+                      className="btn btn-ghost w-11 rounded-pill px-0"
+                      onClick={() => set(p.id, n - 1)}
+                      aria-label="Kurangi"
+                      disabled={n === 0}
+                    >
+                      −
+                    </button>
+                    <input
+                      className="input num w-[56px] px-1 text-center"
+                      inputMode="numeric"
+                      value={n}
+                      onChange={(e) => set(p.id, parseInt(e.target.value.replace(/\D/g, ''), 10))}
+                      // Enter di qty tidak boleh langsung check-out (submit implisit = tombol pertama)
+                      onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+                      aria-label={`Qty ${p.nama}`}
+                    />
+                    <button type="button" className="btn btn-ghost w-11 rounded-pill px-0" onClick={() => set(p.id, n + 1)} aria-label="Tambah">
+                      +
+                    </button>
+                  </div>
+                  <p className="num col-span-2 text-[15px] sm:col-span-1">
+                    {n > 0 ? rupiah(lineSubtotal(n, p.harga, p.promo_pct)) : <span className="text-mute">–</span>}
                   </p>
-                </div>
-                <div className="flex items-center gap-1" role="group" aria-label={`Jumlah ${p.nama}`}>
-                  <button type="button" className="btn btn-ghost w-11 px-0" onClick={() => set(p.id, n - 1)} aria-label="Kurangi" disabled={n === 0}>
-                    −
-                  </button>
-                  <input
-                    className="input num w-[64px] px-2 text-center"
-                    inputMode="numeric"
-                    value={n}
-                    onChange={(e) => set(p.id, parseInt(e.target.value.replace(/\D/g, ''), 10))}
-                    // Enter di qty tidak boleh langsung check-out (submit implisit = tombol pertama)
-                    onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
-                    aria-label={`Qty ${p.nama}`}
-                  />
-                  <button type="button" className="btn btn-ghost w-11 px-0" onClick={() => set(p.id, n + 1)} aria-label="Tambah">
-                    +
-                  </button>
-                </div>
-                <p className="num col-span-2 text-[15px] sm:col-span-1">
-                  {n > 0 ? rupiah(lineSubtotal(n, p.harga, p.promo_pct)) : <span className="text-mute">–</span>}
-                </p>
-              </li>
-            )
-          })}
-        </ul>
-        <p className="flex items-baseline justify-between border-t border-line py-3">
-          <span className="text-[14px] text-mute">Total</span>
-          <span className="num font-display text-[30px] font-bold">{rupiah(total)}</span>
-        </p>
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </div>
 
       <label className="label">
@@ -108,11 +123,27 @@ export function OrderForm({
         <span className="num text-[12px]">{catatan.length}/300</span>
       </label>
 
-      <button className="btn btn-primary w-full" name="hasil" value="order" disabled={total <= 0}>
-        <span aria-hidden="true">✓</span> Simpan order &amp; check-out
-      </button>
+      {/* Bar total + simpan: menempel di bawah layar */}
+      <div className="sheet-bar">
+        <div className="min-w-0 flex-1">
+          <p className="text-[12px] text-mute">
+            Total · <span className="tabular-nums">{jumlah}</span> item
+          </p>
+          <p className="truncate font-display text-[20px] font-bold leading-tight tabular-nums sm:text-[26px]">{rupiah(total)}</p>
+        </div>
+        <button
+          className="btn btn-primary shrink-0 px-4 max-[399px]:px-3 max-[399px]:text-[15px]"
+          name="hasil"
+          value="order"
+          disabled={total <= 0}
+        >
+          <span aria-hidden="true">✓</span>
+          <span className="max-[399px]:hidden">Simpan order &amp; check-out</span>
+          <span className="min-[400px]:hidden">Simpan &amp; check-out</span>
+        </button>
+      </div>
 
-      <div className="panel grid gap-3 p-4">
+      <div className="grid gap-3 rounded-xl border border-line p-4">
         <label className="label">
           Tanpa order? Pilih alasan
           <select className="input" name="alasan" value={alasan} onChange={(e) => setAlasan(e.target.value)}>
