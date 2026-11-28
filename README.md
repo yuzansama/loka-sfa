@@ -145,8 +145,9 @@ src/app/(app)/master   outlet & produk (admin)
 - [x] Foto toko: setelah check-in, halaman kunjungan meminta foto (kamera belakang). Dikompres di HP
   (maks 1280 px, JPEG 0.7, maks 1 MB), disimpan di bucket privat `visit-photos` (`<sales>/<kunjungan>/<acak>.jpg`).
   Sales hanya bisa upload ke kunjungan aktifnya; supervisor/admin melihat lewat tautan "Foto" di dashboard.
-- [ ] Foto wajib sebelum check-out: migration terpisah, dipasang setelah versi app dengan langkah foto live.
-- [ ] `/master/user`
+- [x] Foto wajib sebelum check-out, dijaga database (trigger `visits_require_photo`), bukan hanya tampilan.
+- [x] `/master/user`: admin membuat user (email + password awal, tanpa email undangan), mengubah nama, role,
+  aktif, dan password. Admin tidak bisa menurunkan role atau menonaktifkan akunnya sendiri.
 
 ## Desain
 
@@ -166,4 +167,4 @@ Tema terang dengan palet brand **Loka Global Pacific** (sama dengan lokaglobalpa
 - Master data dipecah jadi `/master/outlet` dan `/master/produk` (bagian 5): form di kiri, daftar di kanan. Form outlet ditambah kode, sales pemegang, lat/lng, status aktif. Tombol "Hapus" diganti **Ubah** + **Nonaktifkan/Aktifkan**.
 - Check-in hanya untuk tanggal hari ini (WIB); tanggal lain hanya menampilkan status.
 - Panel kunjungan dibuat dari token yang sama; tampilan aslinya di prototype tidak direkam.
-- Belum ada (fase berikutnya): `/master/user`, geo-tag & foto toko (Fase 2), PWA/offline (Fase 3), export (Fase 4).
+- Belum ada (fase berikutnya): PWA/offline (Fase 3), export (Fase 4).
