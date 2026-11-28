@@ -33,6 +33,17 @@ const step = async (name, fn) => {
   console.log(`✓ ${name}`)
 }
 
+// Uji butuh sales A tanpa kunjungan terbuka (constraint one_active_visit_per_sales).
+// Kunjungan terbuka milik orang lain bukan data uji, jadi tidak disentuh: berhenti dengan pesan jelas.
+const { data: open } = await admin.from('visits').select('id, outlets(nama)').eq('sales_id', A.id).is('check_out', null)
+if (open?.length) {
+  console.error(
+    `Sales A (sales.a@${d}) masih punya kunjungan terbuka di ${open.map((v) => v.outlets?.nama ?? v.id).join(', ')}.\n` +
+      'Check-out atau batalkan dulu di app (halaman kunjungan), lalu jalankan ulang.',
+  )
+  process.exit(1)
+}
+
 try {
   const { data: outlets } = await A.c.from('outlets').select('id, kode').order('kode')
   const { data: products } = await A.c.from('products').select('id, sku, harga, promo_pct')
