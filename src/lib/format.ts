@@ -47,3 +47,14 @@ export const ALASAN = [
 ] as const
 
 export const TIPE_OUTLET = ['Toko kelontong', 'Minimarket', 'Grosir', 'Warung'] as const
+
+/** Radius check-in yang dianggap "di outlet" (HANDOVER bagian 7). Lebih jauh: peringatan, tetap boleh. */
+export const RADIUS_M = 150
+
+/** Keterangan lokasi check-in untuk ditampilkan. warn = perlu perhatian supervisor. */
+export function geoStatus(v: { check_in_lat: number | null; jarak_m: number | null }): { warn: boolean; text: string } {
+  if (v.check_in_lat === null) return { warn: true, text: 'Tanpa lokasi GPS' }
+  if (v.jarak_m === null) return { warn: false, text: 'Titik outlet belum diset' }
+  const jarak = v.jarak_m >= 1000 ? `${(v.jarak_m / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} km` : `${v.jarak_m} m`
+  return { warn: v.jarak_m > RADIUS_M, text: `${jarak} dari outlet` }
+}

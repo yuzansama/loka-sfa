@@ -132,6 +132,15 @@ src/app/(app)/master   outlet & produk (admin)
 - [x] Layout mobile-first: dicek di 360, 390, 768 dan 1280px tanpa elemen yang melebar ke samping
 - [x] Ter-deploy di Vercel (import repo GitHub, deploy otomatis dari `main`), login admin berfungsi di domain production dengan Supabase hosted company loka
 
+## Status Fase 2 (validasi lapangan)
+
+- [x] Geo-tag check-in: koordinat GPS dikirim saat check-in, jarak ke titik outlet dihitung database
+  (`distance_m`, haversine). Lebih dari 150 m: peringatan di halaman kunjungan dan di daftar kunjungan
+  dashboard, tetap boleh check-in. GPS ditolak / timeout: check-in tetap jalan, ditandai "Tanpa lokasi GPS".
+- [x] Admin bisa set titik outlet dari check-in pertama yang punya GPS (Master → Outlet → Ubah).
+- [ ] Foto toko saat check-in (wajib)
+- [ ] `/master/user`
+
 ## Desain
 
 Tema terang dengan palet brand **Loka Global Pacific** (sama dengan lokaglobalpacific.com) dan font Montserrat; mockup acuan ada di Design canvas "RuteSales redesign terang". Ini mengganti aturan "dark theme saja" + Inter di HANDOVER bagian 6 atas permintaan owner.

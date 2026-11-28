@@ -56,6 +56,35 @@ export async function saveOutlet(formData: FormData) {
   go(path, 'ok', id ? `Outlet ${row.nama} diperbarui` : `Outlet ${row.nama} ditambahkan`)
 }
 
+/** Titik outlet diambil dari check-in pertama yang punya GPS (hanya kalau titik masih kosong). */
+export async function pointFromFirstCheckIn(formData: FormData) {
+  await requireRole('admin')
+  const path = '/master/outlet'
+  const id = z.uuid().safeParse(formData.get('id'))
+  if (!id.success) go(path, 'pesan', 'Outlet tidak valid')
+  const supabase = await createClient()
+  const { data: v } = await supabase
+    .from('visits')
+    .select('check_in_lat, check_in_lng')
+    .eq('outlet_id', id.data!)
+    .not('check_in_lat', 'is', null)
+    .order('check_in')
+    .limit(1)
+    .maybeSingle()
+  if (!v) go(path, 'pesan', 'Belum ada check-in dengan lokasi GPS di outlet ini')
+  const { data: o, error } = await supabase
+    .from('outlets')
+    .update({ lat: v!.check_in_lat, lng: v!.check_in_lng })
+    .eq('id', id.data!)
+    .is('lat', null)
+    .select('nama')
+    .maybeSingle()
+  if (error) go(path, 'pesan', 'Gagal menyimpan titik outlet')
+  if (!o) go(path, 'pesan', 'Titik outlet sudah diset sebelumnya')
+  revalidatePath(path)
+  go(path, 'ok', `Titik ${o!.nama} diambil dari check-in pertama`)
+}
+
 const ProductSchema = z.object({
   id: opt(z.uuid()),
   sku: z.string().trim().min(1, { error: 'SKU wajib diisi' }).max(30),

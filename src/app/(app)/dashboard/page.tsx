@@ -1,6 +1,6 @@
 import { EmptyState, Icon, StatusChip, visitState, type IconName } from '@/components/ui'
 import { requireRole } from '@/lib/auth'
-import { dayOfWeek, longDate, pickDate, rupiah, timeWIB } from '@/lib/format'
+import { dayOfWeek, geoStatus, longDate, pickDate, rupiah, timeWIB } from '@/lib/format'
 import { computeKpi, type KpiVisit } from '@/lib/kpi'
 import { createClient } from '@/lib/supabase/server'
 import { AutoRefresh } from './AutoRefresh'
@@ -14,6 +14,8 @@ type Row = {
   sales_id: string
   check_in: string
   check_out: string | null
+  check_in_lat: number | null
+  jarak_m: number | null
   hasil: 'order' | 'tidak' | null
   alasan: string | null
   total: number
@@ -44,7 +46,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   let visitsQ = supabase
     .from('visits')
-    .select('id, outlet_id, sales_id, check_in, check_out, hasil, alasan, total, outlets!inner(nama, area), profiles(nama), visit_items(product_id, nama_snapshot, subtotal)')
+    .select('id, outlet_id, sales_id, check_in, check_out, hasil, alasan, total, check_in_lat, jarak_m, outlets!inner(nama, area), profiles(nama), visit_items(product_id, nama_snapshot, subtotal)')
     .eq('tanggal', tanggal)
     .order('check_in', { ascending: false })
   if (salesId) visitsQ = visitsQ.eq('sales_id', salesId)
@@ -245,7 +247,22 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 return (
                   <tr key={r.id}>
                     <td data-label="Jam" className="tabular-nums">{timeWIB(r.check_in)}</td>
-                    <td data-label="Outlet">{r.outlets?.nama}</td>
+                    <td data-label="Outlet">
+                      <span>
+                        {r.outlets?.nama}
+                        {(() => {
+                          const geo = geoStatus(r)
+                          return (
+                            geo.warn && (
+                              <span className="mt-[2px] flex items-center gap-1 text-[12px] font-semibold text-verm">
+                                <Icon name="alert" size={13} />
+                                {geo.text}
+                              </span>
+                            )
+                          )
+                        })()}
+                      </span>
+                    </td>
                     <td data-label="Salesman">{r.profiles?.nama ?? '–'}</td>
                     <td data-label="Hasil">
                       <span>
