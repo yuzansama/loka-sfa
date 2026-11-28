@@ -32,6 +32,7 @@ export function FieldApp() {
   const [visits, setVisits] = useState<LocalVisit[]>([])
   const [openId, setOpenId] = useState<string | null>(null)
   const [online, setOnline] = useState(true)
+  const [pending, setPending] = useState(0)
 
   const load = useCallback(async () => {
     try {
@@ -43,6 +44,7 @@ export function FieldApp() {
         list = [...list, { ...s.active, status: 'aktif' }]
       }
       setVisits(list)
+      setPending((await queueAll()).length)
     } catch {
       setSnap(null)
     }
@@ -171,10 +173,23 @@ export function FieldApp() {
         </div>
       </header>
       <section className="page">
-        <p className={`mb-3 flex items-center gap-2 rounded-[12px] px-3 py-2 text-[13px] font-semibold ${online ? 'bg-pale text-blue' : 'bg-sun text-ink'}`}>
-          <Icon name={online ? 'check' : 'alert'} size={16} />
-          {online ? 'Ada koneksi. Data dikirim otomatis; buka app online kalau antrian sudah kosong.' : 'Mode offline. Semua yang dicatat disimpan di HP dan dikirim saat ada sinyal.'}
-        </p>
+        {!online ? (
+          <p className="mb-3 flex items-center gap-2 rounded-[12px] bg-sun px-3 py-2 text-[13px] font-semibold text-ink">
+            <Icon name="alert" size={16} />
+            Mode offline. Semua yang dicatat disimpan di HP dan dikirim saat ada sinyal.
+          </p>
+        ) : (
+          <div className="mb-3 grid gap-2 rounded-[12px] bg-pale px-3 py-3 text-[13px] font-semibold text-blue">
+            <p className="flex items-center gap-2">
+              <Icon name="check" size={16} />
+              {pending ? 'Ada koneksi. Sinkronkan dulu data di bawah, lalu kembali ke versi online.' : 'Ada koneksi dan semua data sudah tersinkron.'}
+            </p>
+            {/* Navigasi penuh (bukan client-side) supaya halaman online dimuat ulang dari server. */}
+            <a href="/rute" className={`btn ${pending ? 'btn-soft' : 'btn-primary'} w-full`}>
+              Kembali ke versi online
+            </a>
+          </div>
+        )}
         <SyncStatus refreshOnDone={false} lockOnline={false} />
 
         {opened ? (
