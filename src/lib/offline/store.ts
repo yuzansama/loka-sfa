@@ -14,6 +14,8 @@ export type SnapOutlet = {
 }
 export type SnapProduct = { id: string; sku: string; nama: string; harga: number; promo_pct: number }
 export type SnapActive = { id: string; outlet_id: string; outlet_nama: string; check_in: string; has_photo: boolean }
+/** Kunjungan hari ini yang sudah selesai di server (supaya mode offline tidak menawarkan check-in ulang). */
+export type SnapDone = { id: string; outlet_id: string; outlet_nama: string; check_in: string; hasil: 'order' | 'tidak' | null; total: number }
 export type Snapshot = {
   user_id: string
   company: string
@@ -23,6 +25,8 @@ export type Snapshot = {
   outlets: SnapOutlet[]
   products: SnapProduct[]
   active: SnapActive | null
+  /** Snapshot lama tidak punya field ini: undefined. */
+  done?: SnapDone[]
 }
 
 /** Kunjungan yang dicatat atau diubah di HP saat offline (belum tentu sudah tersinkron). */

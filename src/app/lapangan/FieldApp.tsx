@@ -7,6 +7,7 @@ import { SyncStatus } from '@/components/SyncStatus'
 import { EmptyState, Icon, StatusChip, type VisitState } from '@/components/ui'
 import { dayOfWeek, longDate, rupiah, timeWIB, todayWIB } from '@/lib/format'
 import { lineSubtotal } from '@/lib/kpi'
+import { visitsToday } from '@/lib/offline/today'
 import { directionsUrl, jarakText, planRoute } from '@/lib/route'
 import {
   getLocalVisits,
@@ -84,7 +85,7 @@ export function FieldApp() {
   const today = todayWIB()
   const dow = dayOfWeek(today)
   const scheduled = snap.outlets.filter((o) => o.sales_id === snap.user_id && o.hari.includes(dow))
-  const todays = visits.filter((v) => v.status !== 'batal' && dateWIB(v.check_in) === today)
+  const todays = visitsToday(visits, snap.done, today, dateWIB)
   // Urutan sama dengan versi online: yang sudah dikunjungi dulu, sisanya rute terpendek
   // mulai dari outlet kunjungan terakhir (titik outlet, karena GPS kunjungan tidak disimpan di HP).
   const pt = (o: { lat?: number | null; lng?: number | null }) => ({ lat: o.lat ?? null, lng: o.lng ?? null })

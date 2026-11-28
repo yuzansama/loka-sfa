@@ -5,6 +5,8 @@ import { compress } from '@/components/PhotoCapture'
 import { TIPE_OUTLET } from '@/lib/format'
 
 const MAX_AKURASI = 50 // meter; sama dengan batas di database
+const IZIN_DITOLAK =
+  'Lokasi belum didapat. Pastikan GPS aktif dan izin lokasi diberikan (di aplikasi Android: Pengaturan → Aplikasi → RuteSales SFA → Izin → Lokasi).'
 type Fix = { lat: number; lng: number; acc: number }
 
 /**
@@ -14,6 +16,7 @@ type Fix = { lat: number; lng: number; acc: number }
 export function NewOutletForm({ action, area }: { action: (fd: FormData) => Promise<void>; area: string }) {
   const [fix, setFix] = useState<Fix | null>(null)
   const [gpsError, setGpsError] = useState<string | null>(null)
+  const [slow, setSlow] = useState(false)
   const [foto, setFoto] = useState<Blob | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [fotoError, setFotoError] = useState<string | null>(null)
@@ -35,10 +38,15 @@ export function NewOutletForm({ action, area }: { action: (fd: FormData) => Prom
         const next = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }
         setFix((cur) => (!cur || next.acc <= cur.acc ? next : cur))
       },
-      (e) => setGpsError(e.code === e.PERMISSION_DENIED ? 'Izin lokasi ditolak. Izinkan lokasi untuk situs ini di pengaturan browser.' : 'Lokasi belum didapat. Pastikan GPS aktif.'),
+      (e) => setGpsError(e.code === e.PERMISSION_DENIED ? IZIN_DITOLAK : 'Lokasi belum didapat. Pastikan GPS aktif.'),
       { enableHighAccuracy: true, maximumAge: 0, timeout: 30_000 },
     )
-    return () => navigator.geolocation.clearWatch(id)
+    // Di aplikasi Android, izin yang ditolak bisa tidak pernah memanggil callback (ACK D-05): beri tahu setelah 20 detik.
+    const t = setTimeout(() => setSlow(true), 20_000)
+    return () => {
+      navigator.geolocation.clearWatch(id)
+      clearTimeout(t)
+    }
   }, [hasGps])
 
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview])
@@ -100,7 +108,11 @@ export function NewOutletForm({ action, area }: { action: (fd: FormData) => Prom
         {!hasGps || gpsError ? (
           <p className="text-[13px] font-semibold text-verm">{gpsError ?? 'HP ini tidak mendukung GPS.'}</p>
         ) : !fix ? (
-          <p className="text-[13px] text-mute">Mencari lokasi… Berdiri di depan toko, di luar bangunan.</p>
+          slow ? (
+            <p className="text-[13px] font-semibold text-verm">{IZIN_DITOLAK}</p>
+          ) : (
+            <p className="text-[13px] text-mute">Mencari lokasi… Berdiri di depan toko, di luar bangunan.</p>
+          )
         ) : (
           <>
             <p className={`text-[14px] font-semibold ${gpsOk ? 'text-green' : 'text-orange'}`}>

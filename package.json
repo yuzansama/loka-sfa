@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node --test src/lib/*.test.ts",
+    "test": "node --test src/lib/*.test.ts src/lib/offline/*.test.ts",
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
     "users:create": "node --env-file=.env.local --env-file-if-exists=.env.scripts.local scripts/create-test-users.mjs",

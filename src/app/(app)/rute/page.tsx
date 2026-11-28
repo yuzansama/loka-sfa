@@ -199,6 +199,19 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
           active: active
             ? { id: active.id, outlet_id: active.outlet_id, outlet_nama: activeName ?? 'Outlet', check_in: active.check_in, has_photo: Boolean(active.foto_path) }
             : null,
+          // Kunjungan selesai hari ini: mode offline menandainya selesai, bukan menawarkan check-in ulang (ACK D-06).
+          done: isToday
+            ? allVisits
+                .filter((v) => v.check_out)
+                .map((v) => ({
+                  id: v.id,
+                  outlet_id: v.outlet_id,
+                  outlet_nama: v.outlets?.nama ?? 'Outlet',
+                  check_in: v.check_in,
+                  hasil: v.hasil,
+                  total: Number(v.total),
+                }))
+            : [],
         }}
       />
       {(reviews ?? []).length > 0 && (
