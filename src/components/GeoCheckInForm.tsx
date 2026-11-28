@@ -19,6 +19,8 @@ function locate(): Promise<Pos> {
 /**
  * Form check-in yang menyertakan koordinat GPS. GPS gagal → tetap check-in tanpa lokasi
  * (ditandai di app). Jarak ke outlet dihitung database, bukan di sini.
+ * `action` tetap di <form>: sebelum JS termuat (sinyal lambat) submit tetap check-in, tanpa koordinat.
+ * Setelah hydrate, onSubmit memanggil preventDefault sehingga React tidak menjalankan action dua kali.
  */
 export function GeoCheckInForm({
   action,
@@ -50,7 +52,7 @@ export function GeoCheckInForm({
   }
 
   return (
-    <form id={id} onSubmit={onSubmit} className={className} aria-busy={busy}>
+    <form id={id} action={action} onSubmit={onSubmit} className={className} aria-busy={busy}>
       <fieldset disabled={busy} className="contents">
         {children}
       </fieldset>
