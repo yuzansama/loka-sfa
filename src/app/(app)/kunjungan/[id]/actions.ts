@@ -74,3 +74,26 @@ export async function cancelVisit(formData: FormData) {
   if (!data?.length) redirect(`/kunjungan/${parsed.data}?pesan=${encodeURIComponent('Check-in tidak bisa dibatalkan.')}`)
   redirect(`/rute?ok=${encodeURIComponent('Check-in dibatalkan.')}`)
 }
+
+const MAX_FOTO = 1024 * 1024 // sama dengan batas bucket visit-photos
+
+/** Upload foto toko (sudah dikompres di HP) lalu tautkan ke kunjungan aktif. */
+export async function uploadPhoto(formData: FormData) {
+  const profile = await requireRole('sales')
+  const id = z.uuid().safeParse(formData.get('visit_id'))
+  if (!id.success) redirect('/rute')
+  const back = (pesan: string): never => redirect(`/kunjungan/${id.data}?pesan=${encodeURIComponent(pesan)}`)
+  const foto = formData.get('foto')
+  if (!(foto instanceof File) || foto.type !== 'image/jpeg' || foto.size === 0 || foto.size > MAX_FOTO) {
+    back('Foto tidak valid. Ambil ulang foto toko.')
+  }
+
+  const supabase = await createClient()
+  // Nama acak per percobaan: ambil ulang foto tidak bentrok dengan file sebelumnya.
+  const path = `${profile.id}/${id.data}/${crypto.randomUUID()}.jpg`
+  const { error } = await supabase.storage.from('visit-photos').upload(path, foto as File, { contentType: 'image/jpeg' })
+  if (error) back('Upload foto gagal. Periksa sinyal lalu coba lagi.')
+  const { error: e2 } = await supabase.rpc('set_visit_photo', { p_visit_id: id.data, p_path: path })
+  if (e2) back(FRIENDLY.has(e2.code) ? e2.message : 'Foto gagal disimpan. Coba lagi.')
+  redirect(`/kunjungan/${id.data}`)
+}

@@ -138,7 +138,10 @@ src/app/(app)/master   outlet & produk (admin)
   (`distance_m`, haversine). Lebih dari 150 m: peringatan di halaman kunjungan dan di daftar kunjungan
   dashboard, tetap boleh check-in. GPS ditolak / timeout: check-in tetap jalan, ditandai "Tanpa lokasi GPS".
 - [x] Admin bisa set titik outlet dari check-in pertama yang punya GPS (Master → Outlet → Ubah).
-- [ ] Foto toko saat check-in (wajib)
+- [x] Foto toko: setelah check-in, halaman kunjungan meminta foto (kamera belakang). Dikompres di HP
+  (maks 1280 px, JPEG 0.7, maks 1 MB), disimpan di bucket privat `visit-photos` (`<sales>/<kunjungan>/<acak>.jpg`).
+  Sales hanya bisa upload ke kunjungan aktifnya; supervisor/admin melihat lewat tautan "Foto" di dashboard.
+- [ ] Foto wajib sebelum check-out: migration terpisah, dipasang setelah versi app dengan langkah foto live.
 - [ ] `/master/user`
 
 ## Desain

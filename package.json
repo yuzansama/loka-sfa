@@ -14,7 +14,7 @@
     "users:create": "node --env-file=.env.local --env-file-if-exists=.env.scripts.local scripts/create-test-users.mjs",
     "check:db": "node --env-file=.env.local --env-file-if-exists=.env.scripts.local scripts/check-rls.mjs",
     "check:isolation": "node --env-file=.env.local --env-file-if-exists=.env.scripts.local scripts/check-isolation.mjs",
-    "db:start:demo": "supabase start --workdir supabase-demo -x studio,imgproxy,mailpit,logflare,vector,edge-runtime,supavisor,realtime,storage-api"
+    "db:start:demo": "supabase start --workdir supabase-demo -x studio,imgproxy,mailpit,logflare,vector,edge-runtime,supavisor,realtime"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
