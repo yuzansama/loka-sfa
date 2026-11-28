@@ -5,7 +5,7 @@ import { clientFor, currentTenant } from './supabase/server'
 import { issuedBy } from './tenants'
 
 export type Role = 'sales' | 'supervisor' | 'admin'
-export type Profile = { id: string; nama: string; role: Role; company: string }
+export type Profile = { id: string; nama: string; role: Role; company: string; companyCode: string }
 
 export const getProfile = cache(async (): Promise<Profile | null> => {
   const tenant = await currentTenant()
@@ -20,7 +20,7 @@ export const getProfile = cache(async (): Promise<Profile | null> => {
     .eq('id', auth.claims.sub)
     .eq('aktif', true)
     .maybeSingle()
-  return data ? { ...(data as Omit<Profile, 'company'>), company: tenant.nama } : null
+  return data ? { ...(data as Omit<Profile, 'company' | 'companyCode'>), company: tenant.nama, companyCode: tenant.code } : null
 })
 
 export const homeFor = (role: Role) => (role === 'sales' ? '/rute' : '/dashboard')

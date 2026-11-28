@@ -5,7 +5,7 @@ import { useState, useTransition, type ReactNode } from 'react'
 type Pos = { lat: number; lng: number } | null
 
 /** Lokasi HP sekarang, atau null kalau ditolak / tidak didukung / timeout. */
-function locate(): Promise<Pos> {
+export function locate(): Promise<Pos> {
   return new Promise((resolve) => {
     if (!('geolocation' in navigator)) return resolve(null)
     navigator.geolocation.getCurrentPosition(
@@ -52,7 +52,7 @@ export function GeoCheckInForm({
   }
 
   return (
-    <form id={id} action={action} onSubmit={onSubmit} className={className} aria-busy={busy}>
+    <form id={id} action={action} onSubmit={onSubmit} className={`needs-sync-free ${className ?? ''}`} aria-busy={busy}>
       <fieldset disabled={busy} className="contents">
         {children}
       </fieldset>

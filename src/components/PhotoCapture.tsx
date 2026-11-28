@@ -7,7 +7,7 @@ const QUALITY = 0.7
 const MAX_BYTES = 1024 * 1024
 
 /** Perkecil foto ke maks 1280 px, JPEG ~0.7. Gagal → null (foto asli tidak pernah dikirim). */
-async function compress(file: File): Promise<Blob | null> {
+export async function compress(file: File): Promise<Blob | null> {
   try {
     const img = await createImageBitmap(file, { imageOrientation: 'from-image' })
     const scale = Math.min(1, MAX_SIDE / Math.max(img.width, img.height))

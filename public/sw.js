@@ -1,11 +1,40 @@
-// Service worker RuteSales (Fase 3a): app bisa di-install + halaman "Sedang offline".
-// Hanya aset statis (/_next/static, nama file berisi hash) dan halaman offline yang di-cache.
-// HTML berisi data user TIDAK di-cache: satu HP bisa dipakai bergantian, dan data harus segar.
-const CACHE = 'rutesales-v1'
+// Service worker RuteSales.
+// 3a: app bisa di-install + halaman "Sedang offline".
+// 3b: halaman lapangan (/lapangan) beserta JS/CSS-nya disimpan, dipakai saat rute/kunjungan dibuka tanpa sinyal.
+// HTML berisi data user TIDAK di-cache. /lapangan & /offline tidak berisi data user (datanya di IndexedDB).
+const CACHE = 'rutesales-v2'
+const SHELL = '/lapangan'
 const PRECACHE = ['/offline', '/pwa-icon/192']
+// Halaman yang saat offline diganti halaman lapangan.
+const FIELD_PATHS = [/^\/$/, /^\/rute\/?$/, /^\/kunjungan\//, /^\/lapangan\/?$/]
+
+/** Simpan halaman lapangan + semua aset /_next/static yang dirujuknya (supaya benar-benar jalan offline). */
+async function cacheShell() {
+  const res = await fetch(SHELL, { cache: 'no-store' })
+  if (!res.ok) return
+  const html = await res.clone().text()
+  const assets = [...new Set(html.match(/\/_next\/static\/[^"'\s)]+/g) ?? [])]
+  const c = await caches.open(CACHE)
+  await c.put(SHELL, res)
+  await Promise.all(assets.map((a) => c.match(a).then((hit) => hit || c.add(a).catch(() => {}))))
+}
+
+let lastShellRefresh = 0
+/** Setelah deploy baru, halaman lapangan diperbarui saat app dibuka online (paling sering tiap 10 menit). */
+function refreshShellSoon() {
+  if (Date.now() - lastShellRefresh < 10 * 60 * 1000) return Promise.resolve()
+  lastShellRefresh = Date.now()
+  return cacheShell().catch(() => {})
+}
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()))
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((c) => c.addAll(PRECACHE))
+      .then(cacheShell)
+      .then(() => self.skipWaiting()),
+  )
 })
 
 self.addEventListener('activate', (event) => {
@@ -24,7 +53,15 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return
 
   if (req.mode === 'navigate') {
-    event.respondWith(fetch(req).catch(() => caches.match('/offline')))
+    const field = FIELD_PATHS.some((re) => re.test(url.pathname))
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          event.waitUntil(refreshShellSoon())
+          return res
+        })
+        .catch(async () => (field && (await caches.match(SHELL))) || caches.match('/offline')),
+    )
     return
   }
   if (url.pathname.startsWith('/_next/static/')) {

@@ -36,7 +36,7 @@ export function BottomNav({
           Kunjungan
         </span>
       )}
-      <form action={logout} className="grid">
+      <form action={logout} data-logout className="grid">
         <button aria-label={`Keluar (${nama})`}>
           <Icon name="logout" size={22} />
           Keluar

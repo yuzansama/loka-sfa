@@ -42,7 +42,7 @@ export function OrderForm({
   const jumlah = items.reduce((s, it) => s + it.qty, 0)
 
   return (
-    <form action={action} className="grid gap-4">
+    <form action={action} className="needs-sync-free grid gap-4">
       <input type="hidden" name="visit_id" value={visitId} />
       <input type="hidden" name="items" value={JSON.stringify(items)} />
 

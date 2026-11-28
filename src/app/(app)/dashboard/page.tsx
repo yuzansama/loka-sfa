@@ -17,6 +17,8 @@ type Row = {
   check_in_lat: number | null
   jarak_m: number | null
   foto_path: string | null
+  created_at: string
+  jam_dikoreksi: boolean
   hasil: 'order' | 'tidak' | null
   alasan: string | null
   total: number
@@ -47,7 +49,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   let visitsQ = supabase
     .from('visits')
-    .select('id, outlet_id, sales_id, check_in, check_out, hasil, alasan, total, check_in_lat, jarak_m, foto_path, outlets!inner(nama, area), profiles(nama), visit_items(product_id, nama_snapshot, subtotal)')
+    .select('id, outlet_id, sales_id, check_in, check_out, hasil, alasan, total, check_in_lat, jarak_m, foto_path, created_at, jam_dikoreksi, outlets!inner(nama, area), profiles(nama), visit_items(product_id, nama_snapshot, subtotal)')
     .eq('tanggal', tanggal)
     .order('check_in', { ascending: false })
   if (salesId) visitsQ = visitsQ.eq('sales_id', salesId)
@@ -267,6 +269,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                           >
                             Foto
                           </a>
+                        )}
+                        {/* Disinkron > 5 menit setelah check-in = dicatat saat offline (Fase 3b). */}
+                        {Date.parse(r.created_at) - Date.parse(r.check_in) > 5 * 60000 && (
+                          <span className="mt-[2px] block text-[12px] text-mute">Dicatat offline, terkirim {timeWIB(r.created_at)}</span>
+                        )}
+                        {r.jam_dikoreksi && (
+                          <span className="mt-[2px] flex items-center gap-1 text-[12px] font-semibold text-verm">
+                            <Icon name="alert" size={13} />
+                            Jam HP tidak wajar, dipakai jam server
+                          </span>
                         )}
                         {(() => {
                           const geo = geoStatus(r)

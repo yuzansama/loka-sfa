@@ -4,6 +4,7 @@ import { HeaderNav } from '@/components/HeaderNav'
 import { Logo } from '@/components/ui'
 import { getProfile, type Role } from '@/lib/auth'
 import { todayWIB } from '@/lib/format'
+import { SyncStatus } from '@/components/SyncStatus'
 import { logout } from '../login/actions'
 
 const NAV: Record<Role, { href: string; label: string }[]> = {
@@ -30,7 +31,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Suspense>
             <HeaderNav items={NAV[profile.role]} today={todayWIB()} bottomNav={sales} />
           </Suspense>
-          <form action={logout} className={`flex items-center gap-2 ${sales ? 'max-sm:hidden' : ''}`}>
+          <form action={logout} data-logout className={`flex items-center gap-2 ${sales ? 'max-sm:hidden' : ''}`}>
             <span className="grid text-right text-[13px] leading-tight text-mute">
               <span>{profile.nama}</span>
               <span className="font-semibold">{profile.company}</span>
@@ -40,7 +41,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </header>
       {/* Bottom nav dirender oleh halaman sales (bukan layout) supaya status kunjungan aktif selalu segar. */}
-      <main className={sales ? 'max-sm:pb-[calc(96px+env(safe-area-inset-bottom))]' : undefined}>{children}</main>
+      <main className={sales ? 'max-sm:pb-[calc(96px+env(safe-area-inset-bottom))]' : undefined}>
+        {sales && (
+          <div className="page-x pt-4 empty:hidden">
+            <SyncStatus />
+          </div>
+        )}
+        {children}
+      </main>
     </div>
   )
 }

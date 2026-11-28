@@ -155,7 +155,19 @@ src/app/(app)/master   outlet & produk (admin)
   service worker `public/sw.js` (hanya production). Cache hanya aset statis `/_next/static` dan halaman `/offline`;
   HTML berisi data user sengaja tidak di-cache. Tanpa koneksi, halaman yang dibuka menampilkan "Sedang offline".
   Diuji di Edge headless: SW aktif, server dimatikan → `/rute` menampilkan halaman offline dengan CSS dari cache.
-- [ ] 3b. Check-in, foto, order, check-out saat offline + antrian sinkron (IndexedDB) + tanda "belum tersinkron".
+- [x] 3b. Mode lapangan offline (`/lapangan`, halaman statis tanpa data user di HTML-nya):
+  - Data rute, outlet, produk, dan kunjungan aktif disimpan di HP (IndexedDB) setiap halaman Rute dibuka online
+    (`OfflineSnapshot`). Saat offline, membuka `/`, `/rute`, atau `/kunjungan/…` menampilkan halaman lapangan.
+  - Check-in (GPS), foto (dikompres di HP), order / tanpa order, dan batal check-in masuk antrian (`src/lib/offline`).
+  - Antrian dikirim berurutan ke `/api/sync` (URL tetap, aman setelah deploy) saat halaman dibuka, saat online lagi,
+    saat app kembali ke depan, atau lewat tombol "Sinkronkan". Berhenti di kegagalan pertama. Kirim ulang aman (idempoten).
+  - Jam dari HP dipakai kalau ≤ 24 jam lalu (≤ 5 menit ke depan); selain itu jam server + tanda "Jam HP tidak wajar".
+  - Total order tetap dihitung server saat sinkron. Kalau beda dari perkiraan di HP, sales diberi catatan.
+  - Langkah yang ditolak permanen (mis. outlet sudah nonaktif) ditampilkan dengan tombol "Buang data ini & lanjutkan".
+  - Selama antrian belum kosong: check-in / check-out online dikunci dan logout ditahan. Logout menghapus data di HP.
+  - Dashboard: "Dicatat offline, terkirim HH:MM" untuk kunjungan yang tersinkron > 5 menit setelah check-in.
+  - Uji: `pnpm check:sync <kode>` (endpoint) dan uji ujung-ke-ujung di Edge headless (server dimatikan → kunjungan
+    penuh offline → server hidup → tersinkron, jam check-in dari HP, total cocok).
 
 ## Desain
 
