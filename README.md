@@ -174,6 +174,17 @@ src/app/(app)/master   outlet & produk (admin)
   - Uji: `pnpm check:sync <kode>` (endpoint) dan uji ujung-ke-ujung di Edge headless (server dimatikan → kunjungan
     penuh offline → server hidup → tersinkron, jam check-in dari HP, total cocok).
 
+## Status Fase 4 (laporan)
+
+- [x] Dashboard per periode: **Harian / 7 hari / Bulanan** (berakhir di tanggal yang dipilih di header).
+  KPI dihitung atas pasangan (hari, outlet), jadi compliance rentang = kunjungan terjadwal yang terlaksana.
+  Data diambil per halaman 1000 baris (`src/lib/supabase/fetch-all.ts`); log kunjungan rentang panjang menampilkan 100 terbaru.
+- [x] Tren: grafik penjualan per hari (tooltip per hari + "Lihat sebagai tabel") dan tren mini per salesman.
+- [x] Export CSV (`/api/export`, supervisor & admin): **Kunjungan** dan **Order per produk** sesuai periode & filter.
+  Format Excel Indonesia: pemisah `;`, desimal koma, UTF-8 BOM. Teks yang diawali `= + - @` dinetralkan
+  (cegah rumus Excel dari nama outlet / catatan). Rentang maksimal 366 hari.
+  ponytail: CSV saja, tanpa library .xlsx; Excel membukanya langsung.
+
 ## Desain
 
 Tema terang dengan palet brand **Loka Global Pacific** (sama dengan lokaglobalpacific.com) dan font Montserrat; mockup acuan ada di Design canvas "RuteSales redesign terang". Ini mengganti aturan "dark theme saja" + Inter di HANDOVER bagian 6 atas permintaan owner.

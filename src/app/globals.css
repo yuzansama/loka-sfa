@@ -685,3 +685,29 @@ textarea.input {
     pointer-events: none;
   }
 }
+
+/* Tooltip grafik tren dashboard (hover & fokus keyboard). */
+@layer components {
+  /* display:none saat tidak dipakai: tooltip tersembunyi tidak boleh melebarkan halaman di HP. */
+  .trend-tip {
+    display: none;
+    position: absolute;
+    bottom: calc(100% + 6px);
+    z-index: 5;
+    white-space: nowrap;
+    border-radius: 10px;
+    background: var(--color-ink);
+    color: #fff;
+    padding: 6px 9px;
+    font-size: 12px;
+    line-height: 1.35;
+    pointer-events: none;
+  }
+  .trend-tip-start { left: 0; }
+  .trend-tip-end { right: 0; }
+  .trend-col:hover .trend-tip,
+  .trend-col:focus-visible .trend-tip {
+    display: block;
+  }
+  .trend-col:focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; }
+}
