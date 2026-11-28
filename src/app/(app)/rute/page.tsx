@@ -72,11 +72,18 @@ function ProgressRing({ done, total }: { done: number; total: number }) {
   )
 }
 
-const OUTLET_COLS = 'id, nama, area, tipe, lat, lng, hari, sales_id'
 type SnapRow = Outlet & { hari: number[]; sales_id: string | null }
-// ponytail: batas tetap; naikkan / jadikan pencarian penuh kalau satu area punya ratusan outlet.
-const NEARBY_MAX = 200
-const SEARCH_MAX = 20
+/** Hasil rute_page (supabase/migrations/20261204000000_rute_page.sql). Batas nearby 200 / cari 20 ada di SQL. */
+type RutePage = {
+  route: Outlet[]
+  visits: Visit[]
+  mine: SnapRow[]
+  active: { id: string; outlet_id: string; check_in: string; foto_path: string | null; outlet_nama: string | null } | null
+  products: { id: string; sku: string; nama: string; harga: number; promo_pct: number }[]
+  reviews: { id: string; outlet_nama: string; status: 'menunggu' | 'diterapkan' | 'ditolak'; catatan_review: string | null }[]
+  nearby: SnapRow[]
+  found: SnapRow[] | null
+}
 
 export default async function RutePage({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
   const profile = await requireRole('sales')
@@ -85,37 +92,21 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
   const isToday = tanggal === todayWIB()
   const supabase = await createClient()
 
-  const [{ data: route }, { data: visits }, { data: all }, { data: active }, { data: products }, { data: reviews }] = await Promise.all([
-    supabase
-      .from('outlets')
-      .select('id, nama, area, tipe, lat, lng')
-      .eq('aktif', true)
-      .eq('sales_id', profile.id)
-      .contains('hari', [dayOfWeek(tanggal)])
-      .order('area')
-      .order('nama'),
-    supabase
-      .from('visits')
-      .select('id, outlet_id, check_in, check_out, hasil, total, alasan, check_in_lat, check_in_lng, outlets(id, nama, area, tipe, lat, lng)')
-      .eq('sales_id', profile.id)
-      .eq('tanggal', tanggal)
-      .order('check_in', { ascending: false }),
-    // Outlet milik sales ini (semua hari) — dasar data offline & area kerjanya. Bukan semua outlet perusahaan (skalabilitas SC-01).
-    supabase.from('outlets').select(OUTLET_COLS).eq('aktif', true).eq('sales_id', profile.id).order('area').order('nama'),
-    supabase.from('visits').select('id, outlet_id, check_in, foto_path, outlets(nama)').eq('sales_id', profile.id).is('check_out', null).maybeSingle(),
-    supabase.from('products').select('id, sku, nama, harga, promo_pct').eq('aktif', true).order('nama'),
-    // Data offline yang bentrok dan sedang / sudah ditinjau supervisor (7 hari terakhir).
-    supabase
-      .from('sync_reviews')
-      .select('id, outlet_nama, status, catatan_review')
-      .eq('sales_id', profile.id)
-      .gte('created_at', new Date(Date.parse(`${tanggal}T00:00:00+07:00`) - 6 * 864e5).toISOString())
-      .order('created_at', { ascending: false })
-      .limit(5),
-  ])
+  const cari = typeof sp.cari === 'string' ? sp.cari.trim().slice(0, 40) : ''
+  // Semua data halaman dalam 1 panggilan database (skalabilitas SC-07); RLS tetap berlaku (security invoker).
+  const { data, error } = await supabase.rpc('rute_page', {
+    p_tanggal: tanggal,
+    p_hari: dayOfWeek(tanggal),
+    // Data offline yang ditinjau supervisor: 7 hari terakhir.
+    p_review_since: new Date(Date.parse(`${tanggal}T00:00:00+07:00`) - 6 * 864e5).toISOString(),
+    p_pola: isToday && cari.length >= 2 ? `%${cari.replace(/[%_\\]/g, (c) => '\\' + c)}%` : null,
+  })
+  // Jangan tampilkan (dan simpan ke mode offline) rute kosong kalau database gagal.
+  if (error) throw new Error(`rute_page: ${error.message}`)
+  const { route, visits, mine, active, products, reviews, nearby, found } = data as RutePage
 
-  const outlets = (route ?? []) as Outlet[]
-  const allVisits = (visits ?? []) as unknown as Visit[]
+  const outlets = route
+  const allVisits = visits
   const byOutlet = new Map<string, Visit>()
   for (const v of allVisits) if (!byOutlet.has(v.outlet_id)) byOutlet.set(v.outlet_id, v)
 
@@ -178,21 +169,10 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
   const totalOrder = orderVisits.reduce((s, v) => s + Number(v.total), 0)
   const doneCount = allVisits.filter((v) => v.check_out).length
   const strikeRate = doneCount ? `${Math.round((orderVisits.length / doneCount) * 100)}%` : '–'
-  // Luar rute: hasil pencarian (?cari=), selain itu outlet milik sendiri + outlet lain di area kerjanya (maks NEARBY_MAX).
-  const mine = (all ?? []) as SnapRow[]
-  const areas = [...new Set(mine.map((o) => o.area))]
-  const cari = typeof sp.cari === 'string' ? sp.cari.trim().slice(0, 40) : ''
-  const [{ data: nearby }, { data: found }] = await Promise.all([
-    areas.length
-      ? supabase.from('outlets').select(OUTLET_COLS).eq('aktif', true).in('area', areas).or(`sales_id.is.null,sales_id.neq.${profile.id}`).order('nama').limit(NEARBY_MAX)
-      : Promise.resolve({ data: [] }),
-    isToday && cari.length >= 2
-      ? supabase.from('outlets').select(OUTLET_COLS).eq('aktif', true).ilike('nama', `%${cari.replace(/[%_\\]/g, (c) => '\\' + c)}%`).order('nama').limit(SEARCH_MAX)
-      : Promise.resolve({ data: null }),
-  ])
-  const snapOutlets = [...mine, ...((nearby ?? []) as SnapRow[]).filter((o) => o.sales_id !== profile.id)]
-  const others = ((found ?? snapOutlets) as SnapRow[]).filter((o) => !routeIds.has(o.id))
-  const activeName = (active?.outlets as { nama?: string } | null)?.nama
+  // Luar rute: hasil pencarian (?cari=), selain itu outlet milik sendiri + outlet lain di area kerjanya (maks 200).
+  const snapOutlets = [...mine, ...nearby]
+  const others = (found ?? snapOutlets).filter((o) => !routeIds.has(o.id))
+  const activeName = active?.outlet_nama
 
   return (
     <>
