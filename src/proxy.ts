@@ -34,5 +34,5 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // File PWA harus bisa diambil tanpa login (service worker, manifest, ikon, halaman offline).
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.svg|sw.js|manifest.webmanifest|pwa-icon|apple-icon|offline|lapangan).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.svg|sw.js|manifest.webmanifest|pwa-icon|apple-icon|offline|lapangan|.well-known).*)'],
 }
