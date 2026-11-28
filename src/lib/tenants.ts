@@ -15,6 +15,9 @@ const TenantSchema = z.object({
   nama: z.string().min(1),
   url: z.url(),
   key: z.string().min(10),
+  // Secret key project (sb_secret_…), HANYA server. Opsional: tanpa ini /master/user tidak bisa
+  // membuat user / mengganti password, sisanya tetap jalan.
+  secret: z.string().min(10).optional(),
 })
 export type Tenant = z.infer<typeof TenantSchema>
 

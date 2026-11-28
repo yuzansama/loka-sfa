@@ -24,3 +24,9 @@ test('findTenant: kode tidak valid atau tidak terdaftar → null', () => {
   assert.equal(findTenant('../x'), null)
   assert.equal(findTenant(undefined), null)
 })
+
+test('secret opsional: company tanpa secret tetap valid', () => {
+  process.env.TENANTS = JSON.stringify([loka, { ...hosted, secret: 'sb_secret_test_value' }])
+  assert.equal(findTenant('loka')?.secret, undefined)
+  assert.equal(findTenant('acme')?.secret, 'sb_secret_test_value')
+})
