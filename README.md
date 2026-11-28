@@ -166,6 +166,11 @@ src/app/(app)/master   outlet & produk (admin)
   - Langkah yang ditolak permanen (mis. outlet sudah nonaktif) ditampilkan dengan tombol "Buang data ini & lanjutkan".
   - Selama antrian belum kosong: check-in / check-out online dikunci dan logout ditahan. Logout menghapus data di HP.
   - Dashboard: "Dicatat offline, terkirim HH:MM" untuk kunjungan yang tersinkron > 5 menit setelah check-in.
+  - **Tinjauan data bentrok** (`/tinjauan`, supervisor & admin): data offline untuk kunjungan yang sudah
+    di-check-out / dihapus di server, atau batal offline untuk kunjungan yang sudah selesai, tidak dibuang diam-diam.
+    Disimpan di `sync_reviews`, antrian sales tetap jalan. Peninjau memilih **Terapkan** (data HP dipakai, total
+    dihitung ulang dengan harga terbaru) atau **Tolak** (data server tetap); keputusan dicatat dengan nama peninjau.
+    Sales melihat statusnya di halaman Rute. Kiriman ulang yang isinya sama tidak dianggap bentrok.
   - Uji: `pnpm check:sync <kode>` (endpoint) dan uji ujung-ke-ujung di Edge headless (server dimatikan → kunjungan
     penuh offline → server hidup → tersinkron, jam check-in dari HP, total cocok).
 

@@ -6,10 +6,10 @@ export type SyncResult =
   | { state: 'empty' }
   | { state: 'stopped'; reason: 'offline' | 'auth' | 'conflict' | 'blocked'; message: string }
 
-type Reply = { ok: true; total?: number } | { ok: false; code: string; message: string }
+type Reply = { ok: true; total?: number; review?: boolean } | { ok: false; code: string; message: string }
 
 async function send(item: QueueItem): Promise<Reply | null> {
-  const base = { user_id: item.user_id, company: item.company, visit_id: item.visit_id }
+  const base = { user_id: item.user_id, company: item.company, visit_id: item.visit_id, outlet_nama: item.outlet_nama }
   let init: RequestInit
   if (item.op === 'photo') {
     const fd = new FormData()
@@ -52,7 +52,9 @@ export function flush(): Promise<SyncResult> {
         const res = await send(item)
         if (!res) return { state: 'stopped', reason: 'offline', message: 'Belum ada koneksi.' }
         if (res.ok) {
-          if (item.op === 'checkout' && typeof res.total === 'number' && Math.abs(res.total - item.estimasi) >= 1) {
+          if (res.review) {
+            await addNotice(`${item.outlet_nama}: data offline bentrok dengan data di server, dikirim ke supervisor/admin untuk ditinjau.`)
+          } else if (item.op === 'checkout' && typeof res.total === 'number' && Math.abs(res.total - item.estimasi) >= 1) {
             await addNotice(`${item.outlet_nama}: total order final ${rupiah(res.total)} (perkiraan di HP ${rupiah(item.estimasi)}), harga berubah sebelum tersinkron.`)
           }
           await queueDel(item.seq!)

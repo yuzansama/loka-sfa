@@ -67,7 +67,7 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
   const isToday = tanggal === todayWIB()
   const supabase = await createClient()
 
-  const [{ data: route }, { data: visits }, { data: all }, { data: active }, { data: products }] = await Promise.all([
+  const [{ data: route }, { data: visits }, { data: all }, { data: active }, { data: products }, { data: reviews }] = await Promise.all([
     supabase
       .from('outlets')
       .select('id, nama, area, tipe')
@@ -85,6 +85,14 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
     supabase.from('outlets').select('id, nama, area, tipe, hari, sales_id').eq('aktif', true).order('area').order('nama'),
     supabase.from('visits').select('id, outlet_id, check_in, foto_path, outlets(nama)').eq('sales_id', profile.id).is('check_out', null).maybeSingle(),
     supabase.from('products').select('id, sku, nama, harga, promo_pct').eq('aktif', true).order('nama'),
+    // Data offline yang bentrok dan sedang / sudah ditinjau supervisor (7 hari terakhir).
+    supabase
+      .from('sync_reviews')
+      .select('id, outlet_nama, status, catatan_review')
+      .eq('sales_id', profile.id)
+      .gte('created_at', new Date(Date.parse(`${tanggal}T00:00:00+07:00`) - 6 * 864e5).toISOString())
+      .order('created_at', { ascending: false })
+      .limit(5),
   ])
 
   const outlets = (route ?? []) as Outlet[]
@@ -131,6 +139,20 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
             : null,
         }}
       />
+      {(reviews ?? []).length > 0 && (
+        <div className="panel mb-4 grid gap-1 px-4 py-3 text-[13px]">
+          <p className="font-semibold">Data offline yang ditinjau supervisor</p>
+          {(reviews ?? []).map((r) => (
+            <p key={r.id} className="text-mute">
+              {r.outlet_nama}:{' '}
+              <span className="font-semibold text-ink">
+                {r.status === 'menunggu' ? 'menunggu' : r.status === 'diterapkan' ? 'diterapkan (data HP dipakai)' : 'ditolak (data server tetap)'}
+              </span>
+              {r.catatan_review ? ` · ${r.catatan_review}` : ''}
+            </p>
+          ))}
+        </div>
+      )}
       {active && !rows.some((r) => r.visit?.id === active.id) && (
         <p className="panel glow mb-4 flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[14px]">
           <span className="text-blue">

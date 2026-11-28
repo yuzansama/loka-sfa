@@ -9,9 +9,13 @@ import { logout } from '../login/actions'
 
 const NAV: Record<Role, { href: string; label: string }[]> = {
   sales: [{ href: '/rute', label: 'Rute saya' }],
-  supervisor: [{ href: '/dashboard', label: 'Dashboard' }],
+  supervisor: [
+    { href: '/dashboard', label: 'Dashboard' },
+    { href: '/tinjauan', label: 'Tinjauan' },
+  ],
   admin: [
     { href: '/dashboard', label: 'Dashboard' },
+    { href: '/tinjauan', label: 'Tinjauan' },
     { href: '/master/outlet', label: 'Master data' },
   ],
 }
