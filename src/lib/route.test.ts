@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { jarakText, meters, planRoute } from './route.ts'
+import { jarakText, meters, planRoute, travelled } from './route.ts'
 
 // Titik di satu garis lintang, ±1,1 km per 0,01° bujur di sekitar Jember.
 const at = (id: string, lng: number | null) => ({ id, lat: lng === null ? null : -8.17, lng })
@@ -47,4 +47,11 @@ test('planRoute: pakai fungsi jarak dari luar (jarak jalan)', () => {
   assert.deepEqual(ordered.map((x) => x.id), ['B', 'A'])
   assert.deepEqual(legs, [1000, 1000])
   assert.equal(jarakText(714100), '714 km')
+})
+
+test('travelled: kelompok < 2 titik = 0', async () => {
+  assert.deepEqual(await travelled([[], [{ lat: 0, lng: 0 }]]), [
+    { m: 0, road: true },
+    { m: 0, road: true },
+  ])
 })
