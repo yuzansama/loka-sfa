@@ -267,9 +267,14 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
       <div className="mb-[10px] mt-6 flex items-baseline justify-between gap-3">
         <h2 className="font-display text-[18px] font-extrabold tracking-[-0.01em]">Rute kunjungan</h2>
         {isToday && (
-          <a href="#luar-rute" className="text-[14px] font-bold text-blue">
-            + Luar rute
-          </a>
+          <span className="flex gap-4">
+            <Link href="/outlet/baru" className="text-[14px] font-bold text-blue">
+              + Toko baru
+            </Link>
+            <a href="#luar-rute" className="text-[14px] font-bold text-blue">
+              + Luar rute
+            </a>
+          </span>
         )}
       </div>
       {isToday && pendingCount > 1 && (
