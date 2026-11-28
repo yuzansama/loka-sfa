@@ -10,7 +10,10 @@ Setiap company punya **project Supabase sendiri**, jadi datanya terpisah fisik d
 Di halaman login, user mengisi **kode perusahaan** (mis. `loka`), email, dan password. App lalu memakai
 database company itu untuk seluruh sesi.
 
-- Daftar company ada di env `TENANTS` (`.env.local`, hanya server): kode, nama, URL, dan publishable key. Service-role key **tidak** disimpan di sana, cuma dipakai script admin lewat `.env.scripts.local`.
+- Daftar company ada di env `TENANTS` (`.env.local`, hanya server): kode, nama, URL, publishable key, dan (opsional) `secret`.
+  `secret` = secret key project itu (`sb_secret_…`), dipakai `/master/user` untuk membuat user dan mengganti password
+  (`src/lib/supabase/admin.ts`). Tanpa `secret`, halaman itu hanya bisa mengubah nama, role, dan status aktif.
+  Di Vercel tandai variabel `TENANTS` sebagai **Sensitive**.
 - Cookie sesi Supabase dinamai per company (`sb-<kode>-auth-token`), dan token hanya diterima kalau diterbitkan Auth milik company itu (klaim `iss`). Menukar cookie company akan langsung mengarahkan ke login.
 - Outlet & produk hanya bisa dibaca user yang punya profil aktif di database company itu (migration `20261128100000`).
 - Pesan error login sama untuk kode, email, dan password yang salah, supaya form tidak bisa dipakai menebak company.
@@ -27,7 +30,8 @@ database company itu untuk seluruh sesi.
    Jangan `config push` dari `supabase/config.jsonc` repo (isinya setelan lokal). Tarik config project ke folder terpisah,
    ubah, lalu push: `supabase config pull --remote=<ref> --workdir <folder>` → edit → `supabase config push --remote=<ref> --workdir <folder>`.
    (Folder itu harus sudah berisi `supabase/config.jsonc`; salin dari repo dulu.)
-4. Tambahkan entri `{"code","nama","url","key"}` ke `TENANTS` di Vercel (env server, tanpa `NEXT_PUBLIC_`) dan redeploy.
+4. Tambahkan entri `{"code","nama","url","key","secret"}` ke `TENANTS` di Vercel (env server, tanpa `NEXT_PUBLIC_`, Sensitive) dan redeploy.
+   Ambil key-nya: `pnpm exec supabase projects api-keys --remote=<ref> --reveal` (publishable → `key`, secret → `secret`).
 5. Buat admin pertama: Studio project itu → Authentication → Add user, lalu jalankan `update profiles set nama=…, role='admin' …` di SQL Editor.
 6. Berikan kode perusahaan ke company itu.
 

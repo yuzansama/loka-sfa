@@ -5,9 +5,10 @@ import { setAktif } from './actions'
 const TABS = [
   { key: 'outlet', href: '/master/outlet', label: 'Outlet' },
   { key: 'produk', href: '/master/produk', label: 'Produk & harga' },
+  { key: 'user', href: '/master/user', label: 'User' },
 ] as const
 
-export function MasterHeader({ active, sp }: { active: 'outlet' | 'produk'; sp: Record<string, string | string[]> }) {
+export function MasterHeader({ active, sp }: { active: (typeof TABS)[number]['key']; sp: Record<string, string | string[]> }) {
   return (
     <>
       <Notice pesan={sp.pesan} ok={sp.ok} />
