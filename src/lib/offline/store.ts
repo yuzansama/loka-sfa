@@ -1,7 +1,17 @@
 // Penyimpanan offline di HP (IndexedDB, tanpa library). Hanya dipakai di browser.
 // kv: snapshot data rute + kunjungan lokal + catatan hasil sinkron. queue: langkah yang belum terkirim.
 
-export type SnapOutlet = { id: string; nama: string; area: string; tipe: string; hari: number[]; sales_id: string | null }
+export type SnapOutlet = {
+  id: string
+  nama: string
+  area: string
+  tipe: string
+  hari: number[]
+  sales_id: string | null
+  /** Titik outlet untuk urutan rute offline (snapshot lama tanpa titik: undefined). */
+  lat?: number | null
+  lng?: number | null
+}
 export type SnapProduct = { id: string; sku: string; nama: string; harga: number; promo_pct: number }
 export type SnapActive = { id: string; outlet_id: string; outlet_nama: string; check_in: string; has_photo: boolean }
 export type Snapshot = {

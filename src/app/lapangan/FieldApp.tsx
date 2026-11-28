@@ -7,6 +7,7 @@ import { SyncStatus } from '@/components/SyncStatus'
 import { EmptyState, Icon, StatusChip, type VisitState } from '@/components/ui'
 import { dayOfWeek, longDate, rupiah, timeWIB, todayWIB } from '@/lib/format'
 import { lineSubtotal } from '@/lib/kpi'
+import { directionsUrl, jarakText, planRoute } from '@/lib/route'
 import {
   getLocalVisits,
   getSnapshot,
@@ -82,8 +83,19 @@ export function FieldApp() {
 
   const today = todayWIB()
   const dow = dayOfWeek(today)
-  const mine = snap.outlets.filter((o) => o.sales_id === snap.user_id && o.hari.includes(dow))
+  const scheduled = snap.outlets.filter((o) => o.sales_id === snap.user_id && o.hari.includes(dow))
   const todays = visits.filter((v) => v.status !== 'batal' && dateWIB(v.check_in) === today)
+  // Urutan sama dengan versi online: yang sudah dikunjungi dulu, sisanya rute terpendek
+  // mulai dari outlet kunjungan terakhir (titik outlet, karena GPS kunjungan tidak disimpan di HP).
+  const pt = (o: { lat?: number | null; lng?: number | null }) => ({ lat: o.lat ?? null, lng: o.lng ?? null })
+  const visitedIds = new Set(todays.map((v) => v.outlet_id))
+  const lastVisited = [...todays].sort((a, b) => Date.parse(b.check_in) - Date.parse(a.check_in))[0]
+  const lastOutlet = lastVisited && snap.outlets.find((o) => o.id === lastVisited.outlet_id)
+  const startPt = lastOutlet && lastOutlet.lat != null && lastOutlet.lng != null ? { lat: lastOutlet.lat, lng: lastOutlet.lng } : null
+  const plan = planRoute(startPt, scheduled.filter((o) => !visitedIds.has(o.id)).map((o) => ({ ...o, ...pt(o) })))
+  const legOf = new Map(plan.ordered.map((o, i) => [o.id, plan.legs[i]]))
+  const fromOf = new Map(plan.ordered.map((o, i) => [o.id, i === 0 ? (lastOutlet?.nama ?? '') : plan.ordered[i - 1].nama]))
+  const mine = [...scheduled.filter((o) => visitedIds.has(o.id)), ...plan.ordered]
   const active = visits.find((v) => v.status === 'aktif')
   const opened = visits.find((v) => v.id === openId && v.status === 'aktif')
   const others = snap.outlets.filter((o) => !mine.some((m) => m.id === o.id))
@@ -227,6 +239,14 @@ export function FieldApp() {
                       <div className="min-w-0">
                         <p className="font-display text-[16px] font-bold">{o.nama}</p>
                         <p className="text-[13px] text-mute">{o.area} · {o.tipe}</p>
+                        {state === 'belum' && o.lat != null && o.lng != null && (
+                          <p className="flex flex-wrap gap-x-2 text-[12px] text-mute tabular-nums">
+                            {legOf.get(o.id) != null && <span>± {jarakText(legOf.get(o.id)!)} garis lurus dari {fromOf.get(o.id)}</span>}
+                            <a href={directionsUrl({ lat: o.lat, lng: o.lng })} target="_blank" rel="noopener noreferrer" className="font-semibold text-blue underline">
+                              Arahkan
+                            </a>
+                          </p>
+                        )}
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           <StatusChip state={state} />
                           {v?.estimasi ? <span className="text-[13px] text-mute">± {rupiah(v.estimasi)}</span> : null}

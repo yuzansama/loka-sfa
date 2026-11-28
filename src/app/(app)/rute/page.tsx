@@ -3,16 +3,18 @@ import { Fragment } from 'react'
 import { BottomNav } from '@/components/BottomNav'
 import { GeoCheckInForm } from '@/components/GeoCheckInForm'
 import { OfflineSnapshot } from '@/components/OfflineSnapshot'
+import { RouteFromHere } from '@/components/RouteFromHere'
 import { EmptyState, Icon, Notice, StatusChip, visitState } from '@/components/ui'
 import { requireRole } from '@/lib/auth'
 import { dayOfWeek, greetingWIB, longDate, pickDate, rupiah, timeWIB, todayWIB } from '@/lib/format'
+import { directionsUrl, jarakText, planRoute, roadDistance, type Pt } from '@/lib/route'
 import { createClient } from '@/lib/supabase/server'
 import { logout } from '../../login/actions'
 import { checkIn } from './actions'
 
 export const metadata = { title: 'Rute saya · RuteSales SFA' }
 
-type Outlet = { id: string; nama: string; area: string; tipe: string }
+type Outlet = { id: string; nama: string; area: string; tipe: string; lat: number | null; lng: number | null }
 type Visit = {
   id: string
   outlet_id: string
@@ -21,7 +23,16 @@ type Visit = {
   hasil: 'order' | 'tidak' | null
   total: number
   alasan: string | null
+  check_in_lat: number | null
+  check_in_lng: number | null
   outlets: Outlet | null
+}
+
+/** "?dari=-8.17,113.70" → titik awal rute (dari tombol "Urutkan dari lokasi saya"). */
+function parsePt(v: string | string[] | undefined): Pt | null {
+  if (typeof v !== 'string') return null
+  const [lat, lng] = v.split(',').map(Number)
+  return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null
 }
 
 /** Cincin progres X dari Y (SVG). */
@@ -70,7 +81,7 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
   const [{ data: route }, { data: visits }, { data: all }, { data: active }, { data: products }, { data: reviews }] = await Promise.all([
     supabase
       .from('outlets')
-      .select('id, nama, area, tipe')
+      .select('id, nama, area, tipe, lat, lng')
       .eq('aktif', true)
       .eq('sales_id', profile.id)
       .contains('hari', [dayOfWeek(tanggal)])
@@ -78,11 +89,11 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
       .order('nama'),
     supabase
       .from('visits')
-      .select('id, outlet_id, check_in, check_out, hasil, total, alasan, outlets(id, nama, area, tipe)')
+      .select('id, outlet_id, check_in, check_out, hasil, total, alasan, check_in_lat, check_in_lng, outlets(id, nama, area, tipe, lat, lng)')
       .eq('sales_id', profile.id)
       .eq('tanggal', tanggal)
       .order('check_in', { ascending: false }),
-    supabase.from('outlets').select('id, nama, area, tipe, hari, sales_id').eq('aktif', true).order('area').order('nama'),
+    supabase.from('outlets').select('id, nama, area, tipe, lat, lng, hari, sales_id').eq('aktif', true).order('area').order('nama'),
     supabase.from('visits').select('id, outlet_id, check_in, foto_path, outlets(nama)').eq('sales_id', profile.id).is('check_out', null).maybeSingle(),
     supabase.from('products').select('id, sku, nama, harga, promo_pct').eq('aktif', true).order('nama'),
     // Data offline yang bentrok dan sedang / sudah ditinjau supervisor (7 hari terakhir).
@@ -102,10 +113,32 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
 
   const routeIds = new Set(outlets.map((o) => o.id))
   const extraVisits = [...byOutlet.values()].filter((v) => !routeIds.has(v.outlet_id) && v.outlets)
+  // Urutan: yang sudah dikunjungi (urut jam check-in), lalu sisa outlet diurutkan jadi rute terpendek
+  // mulai dari lokasi sales (tombol) atau titik check-in terakhir hari ini.
+  const visited = [
+    ...outlets.filter((o) => byOutlet.has(o.id)).map((o) => ({ outlet: o, visit: byOutlet.get(o.id), luar: false, leg: null as number | null, from: '' })),
+    ...extraVisits.map((v) => ({ outlet: v.outlets!, visit: v, luar: true, leg: null as number | null, from: '' })),
+  ].sort((a, b) => Date.parse(a.visit!.check_in) - Date.parse(b.visit!.check_in))
+  const lastFix = allVisits.find((v) => v.check_in_lat !== null && v.check_in_lng !== null) // terbaru dulu
+  const fromHere = parsePt(sp.dari)
+  const start: Pt | null = fromHere ?? (lastFix ? { lat: lastFix.check_in_lat!, lng: lastFix.check_in_lng! } : null)
+  const pending = outlets.filter((o) => !byOutlet.has(o.id))
+  const road = isToday
+    ? await roadDistance([...(start ? [start] : []), ...pending.flatMap((o) => (o.lat !== null && o.lng !== null ? [{ lat: o.lat, lng: o.lng }] : []))])
+    : null
+  const plan = planRoute(start, pending, road ?? undefined)
+  const startLabel = fromHere ? 'lokasi Anda' : lastFix ? 'check-in terakhir' : null
   const rows = [
-    ...outlets.map((o) => ({ outlet: o, visit: byOutlet.get(o.id), luar: false })),
-    ...extraVisits.map((v) => ({ outlet: v.outlets!, visit: v, luar: true })),
+    ...visited,
+    ...plan.ordered.map((o, i) => ({
+      outlet: o,
+      visit: undefined,
+      luar: false,
+      leg: plan.legs[i],
+      from: i === 0 ? (startLabel ?? '') : plan.ordered[i - 1].nama,
+    })),
   ]
+  const pendingCount = plan.ordered.length
   const selesai = outlets.filter((o) => byOutlet.get(o.id)?.check_out).length
   const orderVisits = allVisits.filter((v) => v.check_out && v.hasil === 'order')
   const totalOrder = orderVisits.reduce((s, v) => s + Number(v.total), 0)
@@ -132,6 +165,8 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
             tipe: o.tipe,
             hari: o.hari,
             sales_id: o.sales_id,
+            lat: o.lat,
+            lng: o.lng,
           })),
           products: (products ?? []).map((p) => ({ ...p, harga: Number(p.harga), promo_pct: Number(p.promo_pct) })),
           active: active
@@ -205,6 +240,13 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
           </a>
         )}
       </div>
+      {isToday && pendingCount > 1 && (
+        <p className="-mt-1 mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-mute">
+          <Icon name="route" size={15} />
+          <span>{startLabel ? `Urutan disarankan dari ${startLabel}.` : 'Urutan disarankan.'}</span>
+          <RouteFromHere />
+        </p>
+      )}
 
       {rows.length === 0 ? (
         <div className="panel rise">
@@ -212,7 +254,7 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
         </div>
       ) : (
         <ol className="grid gap-3" id="route" aria-label="Urutan kunjungan">
-          {rows.map(({ outlet, visit, luar }, i) => {
+          {rows.map(({ outlet, visit, luar, leg, from }, i) => {
             const state = visitState(visit)
             return (
               <li
@@ -243,6 +285,25 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
                           </Fragment>
                         ))}
                       </p>
+                      {!visit && isToday && (outlet.lat === null ? (
+                        <p className="text-[12px] leading-5 text-mute">Titik lokasi outlet belum diset</p>
+                      ) : (
+                        <p className="flex flex-wrap items-center gap-x-2 text-[12px] leading-5 text-mute tabular-nums">
+                          {leg !== null && (
+                            <span>
+                              ± {jarakText(leg)} {road ? 'lewat jalan' : 'garis lurus'} dari {from}
+                            </span>
+                          )}
+                          <a
+                            href={directionsUrl({ lat: outlet.lat, lng: outlet.lng! })}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-semibold text-blue underline"
+                          >
+                            Arahkan
+                          </a>
+                        </p>
+                      ))}
                       {visit && (
                         <p className="flex items-center gap-1 text-[12px] leading-5 text-mute tabular-nums">
                           <Icon name="clock" size={13} />
