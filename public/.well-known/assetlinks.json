@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "id.lokaglobal.rutesales",
+      "sha256_cert_fingerprints": ["07:2E:E6:6A:C0:29:D5:04:39:DE:1C:62:95:B9:AA:D7:24:23:50:72:18:1C:4C:43:1D:4C:6A:BB:F0:8E:8B:82"]
+    }
+  }
+]
