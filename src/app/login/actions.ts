@@ -4,7 +4,7 @@ import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { homeFor, type Role } from '@/lib/auth'
-import { clearFailures, clientIp, loginBlocked, recordFailure } from '@/lib/login-limit'
+import { clearFailures, clientIp, loginBlocked, recordFailure, serverBusy } from '@/lib/login-limit'
 import { serviceFor } from '@/lib/supabase/admin'
 import { clientFor, currentTenant } from '@/lib/supabase/server'
 import { CODE_PATTERN, findTenant, TENANT_COOKIE } from '@/lib/tenants'
@@ -13,6 +13,7 @@ import { CODE_PATTERN, findTenant, TENANT_COOKIE } from '@/lib/tenants'
 // tidak bisa dipakai menebak company mana saja yang terdaftar.
 const GAGAL = 'Kode perusahaan, email, atau password salah'
 const TERLALU_SERING = 'Terlalu banyak percobaan login. Coba lagi dalam 15 menit.'
+const SIBUK = 'Server sedang sibuk. Coba lagi dalam 1 menit.'
 
 const LoginSchema = z.object({
   company: z.string().trim().toLowerCase().regex(CODE_PATTERN),
@@ -38,6 +39,11 @@ export async function login(formData: FormData) {
   const supabase = clientFor(tenant!, cookieStore)
   const { data, error } = await supabase.auth.signInWithPassword({ email, password })
   if (error) {
+    // Server sibuk bukan password salah: jangan dihitung ke batas percobaan (SC-06), pesan jujur (SC-05).
+    if (serverBusy(error)) {
+      console.error('sign-in ditolak server', error.status, error.code)
+      fail(SIBUK)
+    }
     await recordFailure(service, email, ip)
     fail()
   }
