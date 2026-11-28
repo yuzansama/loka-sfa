@@ -36,6 +36,18 @@ export function findTenant(code: string | null | undefined): Tenant | null {
 /** Nama cookie sesi Supabase per company, supaya sesi company berbeda tidak pernah tertukar. */
 export const authCookieName = (t: Tenant) => `sb-${t.code}-auth-token`
 
+/**
+ * Opsi cookie sesi Supabase (pentest F-03): HttpOnly karena token hanya dibaca server (tidak ada Supabase
+ * client di browser), Secure di production (http://localhost saat dev tetap jalan). Dipakai server & proxy.
+ */
+export const authCookieOptions = (t: Tenant) => ({
+  name: authCookieName(t),
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax' as const,
+  path: '/',
+})
+
 /** Token harus diterbitkan oleh Auth milik company ini (klaim iss). */
 export const issuedBy = (t: Tenant, iss: unknown) =>
   typeof iss === 'string' && iss.replace(/\/+$/, '') === `${t.url.replace(/\/+$/, '')}/auth/v1`

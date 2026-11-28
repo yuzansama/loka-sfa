@@ -1,6 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import { authCookieName, findTenant, issuedBy, TENANT_COOKIE } from './lib/tenants'
+import { authCookieOptions, findTenant, issuedBy, TENANT_COOKIE } from './lib/tenants'
 
 // Refresh sesi Supabase milik company yang dipilih & proteksi route. Cek role dilakukan di halaman (requireRole).
 export async function proxy(request: NextRequest) {
@@ -10,7 +10,7 @@ export async function proxy(request: NextRequest) {
 
   let response = NextResponse.next({ request })
   const supabase = createServerClient(tenant.url, tenant.key, {
-    cookieOptions: { name: authCookieName(tenant) },
+    cookieOptions: authCookieOptions(tenant),
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(cookiesToSet, headers) {

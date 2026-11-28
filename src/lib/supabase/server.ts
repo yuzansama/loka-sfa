@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { authCookieName, findTenant, TENANT_COOKIE, type Tenant } from '../tenants'
+import { authCookieOptions, findTenant, TENANT_COOKIE, type Tenant } from '../tenants'
 
 type CookieStore = Awaited<ReturnType<typeof cookies>>
 
@@ -13,7 +13,7 @@ export async function currentTenant(): Promise<Tenant | null> {
 /** Client Supabase yang terhubung ke database milik company tertentu. */
 export function clientFor(tenant: Tenant, cookieStore: CookieStore) {
   return createServerClient(tenant.url, tenant.key, {
-    cookieOptions: { name: authCookieName(tenant) },
+    cookieOptions: authCookieOptions(tenant),
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll(cookiesToSet) {
