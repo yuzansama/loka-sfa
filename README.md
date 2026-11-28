@@ -149,6 +149,14 @@ src/app/(app)/master   outlet & produk (admin)
 - [x] `/master/user`: admin membuat user (email + password awal, tanpa email undangan), mengubah nama, role,
   aktif, dan password. Admin tidak bisa menurunkan role atau menonaktifkan akunnya sendiri.
 
+## Status Fase 3 (PWA & offline)
+
+- [x] 3a. Bisa di-install di HP: `src/app/manifest.ts`, ikon dibuat kode (`src/lib/app-icon.tsx`, tanpa file gambar),
+  service worker `public/sw.js` (hanya production). Cache hanya aset statis `/_next/static` dan halaman `/offline`;
+  HTML berisi data user sengaja tidak di-cache. Tanpa koneksi, halaman yang dibuka menampilkan "Sedang offline".
+  Diuji di Edge headless: SW aktif, server dimatikan → `/rute` menampilkan halaman offline dengan CSS dari cache.
+- [ ] 3b. Check-in, foto, order, check-out saat offline + antrian sinkron (IndexedDB) + tanda "belum tersinkron".
+
 ## Desain
 
 Tema terang dengan palet brand **Loka Global Pacific** (sama dengan lokaglobalpacific.com) dan font Montserrat; mockup acuan ada di Design canvas "RuteSales redesign terang". Ini mengganti aturan "dark theme saja" + Inter di HANDOVER bagian 6 atas permintaan owner.
@@ -167,4 +175,4 @@ Tema terang dengan palet brand **Loka Global Pacific** (sama dengan lokaglobalpa
 - Master data dipecah jadi `/master/outlet` dan `/master/produk` (bagian 5): form di kiri, daftar di kanan. Form outlet ditambah kode, sales pemegang, lat/lng, status aktif. Tombol "Hapus" diganti **Ubah** + **Nonaktifkan/Aktifkan**.
 - Check-in hanya untuk tanggal hari ini (WIB); tanggal lain hanya menampilkan status.
 - Panel kunjungan dibuat dari token yang sama; tampilan aslinya di prototype tidak direkam.
-- Belum ada (fase berikutnya): PWA/offline (Fase 3), export (Fase 4).
+- Belum ada (fase berikutnya): mode offline penuh (Fase 3b), export (Fase 4).
