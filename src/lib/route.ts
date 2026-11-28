@@ -23,19 +23,20 @@ function pathLength(start: Pt | null, p: Pt[], dist: Dist) {
   return d
 }
 
+// ponytail: server demo publik (tanpa SLA); kalau dipakai banyak sales, self-host OSRM dan isi NEXT_PUBLIC_OSRM_URL.
+const OSRM = process.env.NEXT_PUBLIC_OSRM_URL ?? 'https://router.project-osrm.org'
+
 const key = (p: Pt) => `${p.lng},${p.lat}`
 
 /**
  * Jarak lewat jalan (meter) antar semua titik, satu request ke server demo OSRM (gratis, tanpa SLA).
  * Gagal / lambat / >100 titik → null, pemanggil pakai garis lurus.
- * ponytail: server demo publik; kalau dipakai banyak sales, self-host OSRM dan ganti OSRM_URL.
  */
 export async function roadDistance(points: Pt[]): Promise<Dist | null> {
   const keys = [...new Set(points.map(key))]
   if (keys.length < 2 || keys.length > 100) return null
   try {
-    const base = process.env.OSRM_URL ?? 'https://router.project-osrm.org'
-    const res = await fetch(`${base}/table/v1/driving/${keys.join(';')}?annotations=distance`, {
+    const res = await fetch(`${OSRM}/table/v1/driving/${keys.join(';')}?annotations=distance`, {
       headers: { 'User-Agent': 'RuteSales/1.0' },
       signal: AbortSignal.timeout(4000),
       next: { revalidate: 86400 },
@@ -96,6 +97,21 @@ export function planRoute<T extends Located>(
 
   const legs: (number | null)[] = path.map((p, i) => (i === 0 ? (start ? dist(start, p) : null) : dist(path[i - 1], p)))
   return { ordered: [...path, ...rest], legs: [...legs, ...rest.map(() => null)] }
+}
+
+/** Garis rute lewat jalan untuk peta: [lat, lng][] mengikuti urutan titik; gagal → null. */
+export async function roadPath(points: Pt[]): Promise<[number, number][] | null> {
+  if (points.length < 2 || points.length > 100) return null
+  try {
+    const res = await fetch(`${OSRM}/route/v1/driving/${points.map(key).join(';')}?overview=full&geometries=geojson`, {
+      signal: AbortSignal.timeout(8000),
+    })
+    const body = (await res.json()) as { code?: string; routes?: { geometry: { coordinates: [number, number][] } }[] }
+    const coords = body.code === 'Ok' ? body.routes?.[0]?.geometry.coordinates : undefined
+    return coords ? coords.map(([lng, lat]) => [lat, lng]) : null
+  } catch {
+    return null
+  }
 }
 
 /** "850 m" / "1,2 km" */
