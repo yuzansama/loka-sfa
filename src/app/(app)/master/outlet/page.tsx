@@ -28,7 +28,9 @@ export default async function OutletPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams
   const supabase = await createClient()
   const [{ data: outlets }, { data: sales }] = await Promise.all([
-    supabase.from('outlets').select('id, kode, nama, area, tipe, alamat, lat, lng, hari, sales_id, aktif').order('aktif', { ascending: false }).order('nama'),
+    supabase.from('outlets').select('id, kode, nama, area, tipe, alamat, lat, lng, hari, sales_id, aktif')
+      .eq('status', 'aktif') // pengajuan toko baru ditinjau di /tinjauan
+      .order('aktif', { ascending: false }).order('nama'),
     supabase.from('profiles').select('id, nama').eq('role', 'sales').eq('aktif', true).order('nama'),
   ])
   const list = (outlets ?? []) as Outlet[]

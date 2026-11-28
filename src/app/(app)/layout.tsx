@@ -8,7 +8,10 @@ import { SyncStatus } from '@/components/SyncStatus'
 import { logout } from '../login/actions'
 
 const NAV: Record<Role, { href: string; label: string }[]> = {
-  sales: [{ href: '/rute', label: 'Rute saya' }],
+  sales: [
+    { href: '/rute', label: 'Rute saya' },
+    { href: '/outlet/baru', label: 'Toko baru' },
+  ],
   supervisor: [
     { href: '/dashboard', label: 'Dashboard' },
     { href: '/tinjauan', label: 'Tinjauan' },

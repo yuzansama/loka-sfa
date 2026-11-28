@@ -222,6 +222,56 @@ try {
     await admin.from('products').delete().eq('id', p.id)
   })
 
+  // Pengajuan toko baru oleh sales: status dipaksa 'diajukan', butuh foto milik sendiri + GPS akurat.
+  const jpg = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64')
+  const reqPhoto = `${A.id}/test-rls-${Date.now()}.jpg`
+  const reqArgs = (over = {}) => ({
+    p_id: crypto.randomUUID(), p_nama: 'Toko Uji RLS', p_tipe: 'Warung', p_area: 'Uji', p_alamat: null,
+    p_lat: -8.17, p_lng: 113.7, p_akurasi: 12, p_foto: reqPhoto, ...over,
+  })
+  let reqId
+  await step('sales mengajukan toko baru: foto & GPS wajib, status diajukan', async () => {
+    const { error: upErr } = await A.c.storage.from('outlet-photos').upload(reqPhoto, jpg, { contentType: 'image/jpeg' })
+    assert.ifError(upErr)
+    const { error: noFoto } = await A.c.rpc('ajukan_outlet', reqArgs({ p_foto: `${A.id}/tidak-ada.jpg` }))
+    assert.equal(noFoto?.code, 'P0002')
+    const { error: kabur } = await A.c.rpc('ajukan_outlet', reqArgs({ p_akurasi: 80 }))
+    assert.equal(kabur?.code, 'P0001')
+    const { error: tanpaIzin } = await A.c.rpc('ajukan_outlet', reqArgs({ p_pemilik_hp: '0812' }))
+    assert.equal(tanpaIzin?.code, 'P0001', 'data pemilik tanpa persetujuan ditolak')
+    const { error: bukanSales } = await SPV.c.rpc('ajukan_outlet', reqArgs())
+    assert.equal(bukanSales?.code, 'P0001')
+    const { data, error } = await A.c.rpc('ajukan_outlet', reqArgs())
+    assert.ifError(error)
+    reqId = data
+    const { data: row } = await admin.from('outlets').select('status, aktif, sales_id, diajukan_oleh').eq('id', reqId).single()
+    assert.deepEqual(row, { status: 'diajukan', aktif: false, sales_id: null, diajukan_oleh: A.id })
+  })
+
+  await step('pengajuan hanya terlihat oleh pengaju & peninjau, tidak masuk rute', async () => {
+    const { data: own } = await A.c.from('outlets').select('id').eq('id', reqId)
+    assert.equal(own.length, 1)
+    const { data: other } = await B.c.from('outlets').select('id').eq('id', reqId)
+    assert.equal(other.length, 0)
+    const { data: route } = await A.c.from('outlets').select('id').eq('aktif', true).eq('id', reqId)
+    assert.equal(route.length, 0)
+    const { data: upd } = await A.c.from('outlets').update({ status: 'aktif', aktif: true }).eq('id', reqId).select('id')
+    assert.equal(upd.length, 0, 'sales tidak bisa menyetujui sendiri')
+  })
+
+  await step('supervisor menyetujui: toko aktif, sales & jadwal terisi', async () => {
+    const { error: salah } = await A.c.rpc('tinjau_outlet', { p_id: reqId, p_setujui: true, p_sales_id: A.id })
+    assert.equal(salah?.code, 'P0001', 'sales tidak bisa meninjau')
+    const { error: tolakKosong } = await SPV.c.rpc('tinjau_outlet', { p_id: reqId, p_setujui: false })
+    assert.equal(tolakKosong?.code, 'P0001', 'tolak butuh alasan')
+    const { error } = await SPV.c.rpc('tinjau_outlet', { p_id: reqId, p_setujui: true, p_sales_id: A.id, p_hari: [1, 3, 3], p_kode: 'TEST-RLS-OT' })
+    assert.ifError(error)
+    const { data: row } = await admin.from('outlets').select('status, aktif, sales_id, hari, kode, ditinjau_oleh').eq('id', reqId).single()
+    assert.deepEqual(row, { status: 'aktif', aktif: true, sales_id: A.id, hari: [1, 3], kode: 'TEST-RLS-OT', ditinjau_oleh: SPV.id })
+    const { error: dua } = await SPV.c.rpc('tinjau_outlet', { p_id: reqId, p_setujui: false, p_catatan: 'x' })
+    assert.equal(dua?.code, 'P0002', 'tidak bisa ditinjau dua kali')
+  })
+
   console.log(`\n${ok} pengujian lolos.`)
 } finally {
   if (created.length) {
@@ -229,4 +279,7 @@ try {
   }
   await admin.from('products').delete().eq('sku', 'TEST-RLS')
   if (photos.length) await admin.storage.from('visit-photos').remove(photos)
+  await admin.from('outlets').delete().eq('nama', 'Toko Uji RLS')
+  const { data: reqFiles } = await admin.storage.from('outlet-photos').list(A.id, { search: 'test-rls-' })
+  if (reqFiles?.length) await admin.storage.from('outlet-photos').remove(reqFiles.map((x) => `${A.id}/${x.name}`))
 }
