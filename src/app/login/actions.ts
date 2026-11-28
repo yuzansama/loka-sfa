@@ -1,15 +1,18 @@
 'use server'
 
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { homeFor, type Role } from '@/lib/auth'
+import { clearFailures, clientIp, loginBlocked, recordFailure } from '@/lib/login-limit'
+import { serviceFor } from '@/lib/supabase/admin'
 import { clientFor, currentTenant } from '@/lib/supabase/server'
 import { CODE_PATTERN, findTenant, TENANT_COOKIE } from '@/lib/tenants'
 
 // Satu pesan untuk kode perusahaan / email / password yang salah, supaya form login
 // tidak bisa dipakai menebak company mana saja yang terdaftar.
 const GAGAL = 'Kode perusahaan, email, atau password salah'
+const TERLALU_SERING = 'Terlalu banyak percobaan login. Coba lagi dalam 15 menit.'
 
 const LoginSchema = z.object({
   company: z.string().trim().toLowerCase().regex(CODE_PATTERN),
@@ -26,10 +29,19 @@ export async function login(formData: FormData) {
   const tenant = findTenant(company)
   if (!tenant) fail()
 
+  // Batas percobaan per email+IP (pentest F-02). Juga menutup tebakan email lewat waktu respons (F-04).
+  const service = serviceFor(tenant!)
+  const ip = clientIp(await headers())
+  if (await loginBlocked(service, email, ip)) fail(TERLALU_SERING)
+
   const cookieStore = await cookies()
   const supabase = clientFor(tenant!, cookieStore)
   const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-  if (error) fail()
+  if (error) {
+    await recordFailure(service, email, ip)
+    fail()
+  }
+  await clearFailures(service, email, ip)
 
   const { data: profile } = await supabase
     .from('profiles')

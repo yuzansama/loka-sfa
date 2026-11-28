@@ -8,8 +8,13 @@ import type { Tenant } from '../tenants'
  * ponytail: tanpa paket `server-only`; file ini hanya dipakai server action & halaman server.
  */
 export function authAdminFor(tenant: Tenant) {
+  return serviceFor(tenant)?.auth.admin ?? null
+}
+
+/** Client secret key untuk tabel yang hanya boleh disentuh server (mis. login_attempts). Server-only. */
+export function serviceFor(tenant: Tenant) {
   if (!tenant.secret) return null
   return createClient(tenant.url, tenant.secret, {
     auth: { persistSession: false, autoRefreshToken: false },
-  }).auth.admin
+  })
 }
