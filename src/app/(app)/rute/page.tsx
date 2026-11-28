@@ -1,0 +1,275 @@
+import Link from 'next/link'
+import { Fragment } from 'react'
+import { BottomNav } from '@/components/BottomNav'
+import { EmptyState, Icon, Notice, StatusChip, visitState } from '@/components/ui'
+import { requireRole } from '@/lib/auth'
+import { dayOfWeek, greetingWIB, longDate, pickDate, rupiah, timeWIB, todayWIB } from '@/lib/format'
+import { createClient } from '@/lib/supabase/server'
+import { logout } from '../../login/actions'
+import { checkIn } from './actions'
+
+export const metadata = { title: 'Rute saya · RuteSales SFA' }
+
+type Outlet = { id: string; nama: string; area: string; tipe: string }
+type Visit = {
+  id: string
+  outlet_id: string
+  check_in: string
+  check_out: string | null
+  hasil: 'order' | 'tidak' | null
+  total: number
+  alasan: string | null
+  outlets: Outlet | null
+}
+
+/** Cincin progres X dari Y (SVG). */
+function ProgressRing({ done, total }: { done: number; total: number }) {
+  const r = 30
+  const c = 2 * Math.PI * r
+  const frac = total ? done / total : 0
+  return (
+    <div
+      className="relative grid size-[76px] shrink-0 place-items-center"
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={total}
+      aria-valuenow={done}
+      aria-label="Progress rute"
+    >
+      <svg width="76" height="76" viewBox="0 0 76 76" className="absolute inset-0 -rotate-90" aria-hidden="true">
+        <circle cx="38" cy="38" r={r} fill="none" stroke="rgb(255 255 255 / 0.16)" strokeWidth="7" />
+        <circle
+          className="ring-fill"
+          cx="38"
+          cy="38"
+          r={r}
+          fill="none"
+          stroke="var(--color-sun)"
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - frac)}
+        />
+      </svg>
+      <span className="font-display text-[18px] font-extrabold tabular-nums">
+        {done}/{total}
+      </span>
+    </div>
+  )
+}
+
+export default async function RutePage({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
+  const profile = await requireRole('sales')
+  const sp = await searchParams
+  const tanggal = pickDate(sp.tanggal)
+  const isToday = tanggal === todayWIB()
+  const supabase = await createClient()
+
+  const [{ data: route }, { data: visits }, { data: all }, { data: active }] = await Promise.all([
+    supabase
+      .from('outlets')
+      .select('id, nama, area, tipe')
+      .eq('aktif', true)
+      .eq('sales_id', profile.id)
+      .contains('hari', [dayOfWeek(tanggal)])
+      .order('area')
+      .order('nama'),
+    supabase
+      .from('visits')
+      .select('id, outlet_id, check_in, check_out, hasil, total, alasan, outlets(id, nama, area, tipe)')
+      .eq('sales_id', profile.id)
+      .eq('tanggal', tanggal)
+      .order('check_in', { ascending: false }),
+    supabase.from('outlets').select('id, nama, area, tipe').eq('aktif', true).order('area').order('nama'),
+    supabase.from('visits').select('id, outlets(nama)').eq('sales_id', profile.id).is('check_out', null).maybeSingle(),
+  ])
+
+  const outlets = (route ?? []) as Outlet[]
+  const allVisits = (visits ?? []) as unknown as Visit[]
+  const byOutlet = new Map<string, Visit>()
+  for (const v of allVisits) if (!byOutlet.has(v.outlet_id)) byOutlet.set(v.outlet_id, v)
+
+  const routeIds = new Set(outlets.map((o) => o.id))
+  const extraVisits = [...byOutlet.values()].filter((v) => !routeIds.has(v.outlet_id) && v.outlets)
+  const rows = [
+    ...outlets.map((o) => ({ outlet: o, visit: byOutlet.get(o.id), luar: false })),
+    ...extraVisits.map((v) => ({ outlet: v.outlets!, visit: v, luar: true })),
+  ]
+  const selesai = outlets.filter((o) => byOutlet.get(o.id)?.check_out).length
+  const orderVisits = allVisits.filter((v) => v.check_out && v.hasil === 'order')
+  const totalOrder = orderVisits.reduce((s, v) => s + Number(v.total), 0)
+  const doneCount = allVisits.filter((v) => v.check_out).length
+  const strikeRate = doneCount ? `${Math.round((orderVisits.length / doneCount) * 100)}%` : '–'
+  const others = ((all ?? []) as Outlet[]).filter((o) => !routeIds.has(o.id))
+  const activeName = (active?.outlets as { nama?: string } | null)?.nama
+
+  return (
+    <>
+    <section className="page" id="v-rute">
+      <Notice pesan={sp.pesan} ok={sp.ok} />
+      {active && !rows.some((r) => r.visit?.id === active.id) && (
+        <p className="panel glow mb-4 flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[14px]">
+          <span className="text-blue">
+            <span aria-hidden="true">◉ </span>Kunjungan aktif{activeName ? ` di ${activeName}` : ''}
+          </span>
+          <Link className="btn btn-primary" href={`/kunjungan/${active.id}`}>
+            Lanjutkan
+          </Link>
+        </p>
+      )}
+
+      {/* Kartu ringkasan */}
+      <div className="hero rise grid gap-4 p-5">
+        <div className="flex items-center gap-4">
+        <ProgressRing done={selesai} total={outlets.length} />
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] leading-5 text-mute">{longDate(tanggal)}</p>
+          <h1 className="font-display text-[clamp(22px,4.2vw,32px)] font-extrabold leading-tight tracking-[-0.02em]">
+            {isToday ? `${greetingWIB()}, ${profile.nama}` : 'Rute kunjungan'}
+          </h1>
+          <p className="mt-1 text-[14px] text-mute">
+            <span className="whitespace-nowrap">
+              <span className="text-ink">{selesai}</span> dari {outlets.length} outlet selesai
+            </span>
+            {extraVisits.length > 0 && <span className="block">{extraVisits.length} kunjungan luar rute</span>}
+          </p>
+        </div>
+        </div>
+        <div className="grid grid-cols-2 gap-[10px]">
+          <div className="min-w-0 rounded-[14px] bg-white/10 px-[14px] py-3">
+            <p className="text-[12px] text-mute">Order {isToday ? 'hari ini' : ''}</p>
+            <p className="truncate font-display text-[20px] font-extrabold tabular-nums">{rupiah(totalOrder)}</p>
+            <p className="text-[12px] text-mute">{orderVisits.length} order</p>
+          </div>
+          <div className="min-w-0 rounded-[14px] bg-white/10 px-[14px] py-3">
+            <p className="text-[12px] text-mute">Strike rate</p>
+            <p className="font-display text-[20px] font-extrabold tabular-nums">{strikeRate}</p>
+            <p className="text-[12px] text-mute">dari {doneCount} selesai</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="mb-[10px] mt-6 flex items-baseline justify-between gap-3">
+        <h2 className="font-display text-[18px] font-extrabold tracking-[-0.01em]">Rute kunjungan</h2>
+        {isToday && (
+          <a href="#luar-rute" className="text-[14px] font-bold text-blue">
+            + Luar rute
+          </a>
+        )}
+      </div>
+
+      {rows.length === 0 ? (
+        <div className="panel rise">
+          <EmptyState icon="route" title="Tidak ada outlet terjadwal" text="Hari ini kosong. Pilih outlet di luar rute di bawah kalau ada kunjungan tambahan." />
+        </div>
+      ) : (
+        <ol className="grid gap-3" id="route" aria-label="Urutan kunjungan">
+          {rows.map(({ outlet, visit, luar }, i) => {
+            const state = visitState(visit)
+            return (
+              <li
+                key={outlet.id}
+                className="tl-item rise"
+                data-state={state}
+                data-done={visit?.check_out ? '' : undefined}
+                style={{ '--i': i } as React.CSSProperties}
+              >
+                <span className="tl-dot" aria-hidden="true">
+                  {state === 'order' ? '✓' : state === 'tidak' ? '✕' : i + 1}
+                </span>
+                {(() => {
+                  const info = (
+                    <div className="min-w-0">
+                      <h3 className="font-display text-[16px] font-bold leading-6">
+                        <span className="sr-only">{i + 1}. </span>
+                        {outlet.nama}
+                      </h3>
+                      {/* titik pemisah menempel di akhir bagian, jadi baris baru tidak pernah diawali "·" */}
+                      <p className="text-[13px] leading-5 text-mute">
+                        {[outlet.area, outlet.tipe, luar && 'luar rute'].filter(Boolean).map((part, j, arr) => (
+                          <Fragment key={j}>
+                            <span className="whitespace-nowrap">
+                              {part}
+                              {j < arr.length - 1 && ' ·'}
+                            </span>{' '}
+                          </Fragment>
+                        ))}
+                      </p>
+                      {visit && (
+                        <p className="flex items-center gap-1 text-[12px] leading-5 text-mute tabular-nums">
+                          <Icon name="clock" size={13} />
+                          {visit.check_out ? `${timeWIB(visit.check_in)}–${timeWIB(visit.check_out)}` : `sejak ${timeWIB(visit.check_in)}`}
+                        </p>
+                      )}
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <StatusChip state={state} />
+                        {state === 'tidak' && visit?.alasan && <span className="text-[13px] text-mute">{visit.alasan}</span>}
+                      </div>
+                    </div>
+                  )
+                  // Kunjungan selesai: seluruh kartu jadi tautan ke detail, nilai order di kanan.
+                  if (visit?.check_out)
+                    return (
+                      <Link href={`/kunjungan/${visit.id}`} className="panel card-link flex items-center justify-between gap-3 px-4 py-[14px]">
+                        {info}
+                        {state === 'order' && (
+                          <span className="shrink-0 font-display text-[15px] font-extrabold tabular-nums">{rupiah(visit.total)}</span>
+                        )}
+                      </Link>
+                    )
+                  if (state === 'aktif')
+                    return (
+                      <div className="panel glow grid gap-3 px-4 py-[14px]">
+                        {info}
+                        <Link className="btn btn-primary w-full" href={`/kunjungan/${visit!.id}`}>
+                          Lanjutkan kunjungan
+                        </Link>
+                      </div>
+                    )
+                  return (
+                    <div className="panel flex items-center justify-between gap-3 px-4 py-[14px]">
+                      {info}
+                      {isToday && (
+                        <form action={checkIn} className="shrink-0">
+                          <input type="hidden" name="outlet_id" value={outlet.id} />
+                          <button className="btn btn-primary px-[14px] text-[15px]">Check-in</button>
+                        </form>
+                      )}
+                    </div>
+                  )
+                })()}
+              </li>
+            )
+          })}
+        </ol>
+      )}
+
+      {isToday && (
+        <form action={checkIn} id="luar-rute" className="panel mt-5 flex scroll-mt-20 flex-wrap items-center gap-[10px] p-3">
+          <span className="flex items-center gap-2 px-1 text-[14px] text-mute max-sm:w-full">
+            <Icon name="pin" size={18} /> Kunjungan luar rute
+          </span>
+          <label className="sr-only" htmlFor="extra">
+            Outlet di luar rute
+          </label>
+          <select id="extra" name="outlet_id" className="input min-w-0 flex-[1_1_240px]" required defaultValue="">
+            <option value="" disabled>
+              Pilih outlet di luar rute…
+            </option>
+            {others.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.nama} · {o.area}
+              </option>
+            ))}
+          </select>
+          <button className="btn btn-ghost min-h-[47px] max-sm:w-full">Check-in luar rute</button>
+        </form>
+      )}
+      <p className="mt-2 text-[13px] leading-5 text-mute">
+        Check-in mencatat jam (WIB). Geo-tag GPS dan foto toko menyusul di Fase 2.
+      </p>
+    </section>
+    <BottomNav activeVisitId={active?.id ?? null} nama={profile.nama} logout={logout} />
+    </>
+  )
+}
