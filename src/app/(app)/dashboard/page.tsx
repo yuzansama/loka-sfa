@@ -1,15 +1,19 @@
 import { EmptyState, Icon, StatusChip, visitState, type IconName } from '@/components/ui'
 import { requireRole } from '@/lib/auth'
-import { dayOfWeek, geoStatus, longDate, pickDate, rupiah, timeWIB } from '@/lib/format'
+import Link from 'next/link'
+import { datesBetween, dayOfWeek, geoStatus, longDate, PERIODE, pickDate, pickPeriode, rangeLabel, rangeOf, rupiah, timeWIB, type Periode } from '@/lib/format'
 import { computeKpi, type KpiVisit } from '@/lib/kpi'
+import { fetchAll } from '@/lib/supabase/fetch-all'
 import { createClient } from '@/lib/supabase/server'
 import { AutoRefresh } from './AutoRefresh'
 import { CountUp } from './CountUp'
+import { DailyTrend, Sparkline, type DayPoint } from './DailyTrend'
 
 export const metadata = { title: 'Dashboard · RuteSales SFA' }
 
 type Row = {
   id: string
+  tanggal: string
   outlet_id: string
   sales_id: string
   check_in: string
@@ -34,35 +38,44 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   await requireRole('supervisor', 'admin')
   const sp = await searchParams
   const tanggal = pickDate(sp.tanggal)
+  const periode = pickPeriode(sp.periode)
+  const { dari, sampai } = rangeOf(periode, tanggal)
+  const days = datesBetween(dari, sampai)
+  const multi = days.length > 1
   const salesId = one(sp.sales)
   const area = one(sp.area)
   const supabase = await createClient()
 
-  let scheduledQ = supabase
-    .from('outlets')
-    .select('id')
-    .eq('aktif', true)
-    .not('sales_id', 'is', null)
-    .contains('hari', [dayOfWeek(tanggal)])
+  // Outlet terjadwal: jadwal outlet saat ini diterapkan ke setiap hari dalam rentang.
+  let scheduledQ = supabase.from('outlets').select('id, hari').eq('aktif', true).not('sales_id', 'is', null)
   if (salesId) scheduledQ = scheduledQ.eq('sales_id', salesId)
   if (area) scheduledQ = scheduledQ.eq('area', area)
 
-  let visitsQ = supabase
-    .from('visits')
-    .select('id, outlet_id, sales_id, check_in, check_out, hasil, alasan, total, check_in_lat, jarak_m, foto_path, created_at, jam_dikoreksi, outlets!inner(nama, area), profiles(nama), visit_items(product_id, nama_snapshot, subtotal)')
-    .eq('tanggal', tanggal)
-    .order('check_in', { ascending: false })
-  if (salesId) visitsQ = visitsQ.eq('sales_id', salesId)
-  if (area) visitsQ = visitsQ.eq('outlets.area', area)
+  const visitsPage = (from: number, to: number) => {
+    let q = supabase
+      .from('visits')
+      .select('id, tanggal, outlet_id, sales_id, check_in, check_out, hasil, alasan, total, check_in_lat, jarak_m, foto_path, created_at, jam_dikoreksi, outlets!inner(nama, area), profiles(nama), visit_items(product_id, nama_snapshot, subtotal)')
+      .gte('tanggal', dari)
+      .lte('tanggal', sampai)
+      .order('check_in', { ascending: false })
+      .order('id')
+    if (salesId) q = q.eq('sales_id', salesId)
+    if (area) q = q.eq('outlets.area', area)
+    return q.range(from, to)
+  }
 
-  const [{ data: scheduled }, { data: visitRows }, { data: salesList }, { data: areaRows }] = await Promise.all([
+  const [{ data: scheduled }, allRows, { data: salesList }, { data: areaRows }] = await Promise.all([
     scheduledQ,
-    visitsQ,
+    fetchAll(visitsPage) as Promise<unknown> as Promise<Row[]>,
     supabase.from('profiles').select('id, nama').eq('role', 'sales').order('nama'),
     supabase.from('outlets').select('area').order('area'),
   ])
-
-  const rows = (visitRows ?? []) as unknown as Row[]
+  const scheduledKeys = days.flatMap((d) =>
+    (scheduled ?? []).filter((o) => (o.hari as number[]).includes(dayOfWeek(d))).map((o) => `${d}|${o.id}`),
+  )
+  // Log kunjungan: rentang panjang dibatasi 100 terbaru (semua ada di CSV).
+  const LOG_MAX = 100
+  const rows = multi ? allRows.slice(0, LOG_MAX) : allRows
   // Foto toko di bucket privat: URL bertanda tangan 1 jam, satu request untuk semua baris.
   const fotoPaths = rows.flatMap((r) => (r.foto_path ? [r.foto_path] : []))
   const fotoUrl = new Map<string, string>(
@@ -70,8 +83,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       ? ((await supabase.storage.from('visit-photos').createSignedUrls(fotoPaths, 3600)).data ?? []).flatMap((u) => (u.path && u.signedUrl ? [[u.path, u.signedUrl] as const] : []))
       : [],
   )
-  const visits: KpiVisit[] = rows.map((r) => ({
-    outlet_id: r.outlet_id,
+  const visits: KpiVisit[] = allRows.map((r) => ({
+    // Kunci (tanggal, outlet): compliance rentang = pasangan hari-outlet terjadwal yang dikunjungi.
+    outlet_id: `${r.tanggal}|${r.outlet_id}`,
     sales_id: r.sales_id,
     sales_nama: r.profiles?.nama ?? '–',
     check_in: r.check_in,
@@ -80,7 +94,28 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     total: Number(r.total),
     items: r.visit_items.map((it) => ({ product_id: it.product_id, nama: it.nama_snapshot, subtotal: Number(it.subtotal) })),
   }))
-  const k = computeKpi(visits, (scheduled ?? []).map((o) => o.id))
+  const k = computeKpi(visits, scheduledKeys)
+
+  // Tren harian (rentang > 1 hari) dan tren per salesman.
+  const byDay = new Map<string, DayPoint>(days.map((d) => [d, { tanggal: d, penjualan: 0, order: 0, kunjungan: 0 }]))
+  const salesDaily = new Map<string, number[]>()
+  for (const r of allRows) {
+    if (!r.check_out) continue
+    const p = byDay.get(r.tanggal)
+    if (!p) continue
+    p.kunjungan++
+    if (r.hasil === 'order') {
+      p.order++
+      p.penjualan += Number(r.total)
+      const arr = salesDaily.get(r.sales_id) ?? days.map(() => 0)
+      arr[days.indexOf(r.tanggal)] += Number(r.total)
+      salesDaily.set(r.sales_id, arr)
+    }
+  }
+  const trend = [...byDay.values()]
+  const filters = { ...(salesId ? { sales: salesId } : {}), ...(area ? { area } : {}) }
+  const exportHref = (jenis: 'kunjungan' | 'order') => `/api/export?${new URLSearchParams({ jenis, dari, sampai, ...filters })}`
+  const periodeHref = (p: Periode) => `/dashboard?${new URLSearchParams({ tanggal, periode: p, ...filters })}`
   const areas = [...new Set((areaRows ?? []).map((a) => a.area as string))]
   const maxProduk = k.terlaris[0]?.nilai ?? 0
 
@@ -98,7 +133,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <AutoRefresh />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-1 text-[13px] leading-5 text-mute">{longDate(tanggal)}</p>
+          <p className="mb-1 text-[13px] leading-5 text-mute">{multi ? rangeLabel(dari, sampai) : longDate(tanggal)}</p>
           <h1 className="h1">
             {k.order} order dari {k.selesai} kunjungan
           </h1>
@@ -106,6 +141,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       <form className="flex flex-wrap items-center gap-2" aria-label="Filter dashboard">
         <input type="hidden" name="tanggal" value={tanggal} />
+        <input type="hidden" name="periode" value={periode} />
         <label className="min-w-[150px] flex-[1_1_150px] sm:flex-none">
           <span className="sr-only">Sales</span>
           <select className="input font-semibold" name="sales" defaultValue={salesId ?? ''}>
@@ -129,6 +165,37 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <button className="btn btn-ghost min-h-[47px]">Terapkan</button>
       </form>
       </div>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <nav aria-label="Periode" className="flex gap-1 rounded-[12px] bg-panel2 p-1">
+          {(Object.keys(PERIODE) as Periode[]).map((p) => (
+            <Link
+              key={p}
+              href={periodeHref(p)}
+              aria-current={p === periode ? 'page' : undefined}
+              className={`rounded-[10px] px-3 py-2 text-[14px] font-semibold ${p === periode ? 'bg-panel text-ink shadow-sm' : 'text-mute hover:text-ink'}`}
+            >
+              {p === 'hari' ? 'Harian' : p === 'minggu' ? '7 hari' : 'Bulanan'}
+            </Link>
+          ))}
+        </nav>
+        <p className="flex flex-wrap items-center gap-2 text-[14px]">
+          <span className="text-mute">Unduh CSV (bisa dibuka Excel):</span>
+          {/* Tautan biasa (bukan Link) supaya browser mengunduh file. */}
+          <a className="btn btn-soft" href={exportHref('kunjungan')}>
+            Kunjungan
+          </a>
+          <a className="btn btn-soft" href={exportHref('order')}>
+            Order per produk
+          </a>
+        </p>
+      </div>
+
+      {multi && (
+        <div className="mt-5">
+          <DailyTrend points={trend} />
+        </div>
+      )}
 
       <div className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[14px]">
         <div className="hero rise flex flex-col justify-between gap-3 p-[22px] min-[500px]:col-span-2">
@@ -181,6 +248,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                     <th className="num">Order</th>
                     <th className="num">Strike rate</th>
                     <th className="num">Penjualan</th>
+                    {multi && <th>Tren</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -203,6 +271,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                       <td data-label="Order" className="num">{s.order}</td>
                       <td data-label="Strike rate" className="num">{pct(s.strikeRate)}</td>
                       <td data-label="Penjualan" className="num font-extrabold">{rupiah(s.penjualan)}</td>
+                      {multi && (
+                        <td data-label="Tren">
+                          <Sparkline values={salesDaily.get(s.sales_id) ?? days.map(() => 0)} label={`Penjualan harian ${s.nama}`} />
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -236,6 +309,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </div>
 
       <h2 className="h2 mb-3 mt-7">Log kunjungan</h2>
+      {multi && allRows.length > LOG_MAX && (
+        <p className="-mt-2 mb-3 text-[13px] text-mute">
+          Menampilkan {LOG_MAX} kunjungan terbaru dari {allRows.length}. Unduh CSV untuk semuanya.
+        </p>
+      )}
       <div className="panel px-4 py-1">
         {rows.length === 0 ? (
           <EmptyState icon="pin" title="Belum ada kunjungan" text="Log terisi otomatis saat sales check-in. Halaman ini menyegarkan diri tiap 30 detik." />
@@ -243,7 +321,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <table className="table stack">
             <thead>
               <tr>
-                <th>Jam</th>
+                <th>{multi ? 'Waktu' : 'Jam'}</th>
                 <th>Outlet</th>
                 <th>Salesman</th>
                 <th>Hasil</th>
@@ -256,7 +334,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 const state = visitState(r)
                 return (
                   <tr key={r.id}>
-                    <td data-label="Jam" className="tabular-nums">{timeWIB(r.check_in)}</td>
+                    <td data-label={multi ? 'Waktu' : 'Jam'} className="tabular-nums">
+                      {multi && (
+                        <span className="block text-[12px] text-mute">
+                          {r.tanggal.slice(8)}/{r.tanggal.slice(5, 7)}
+                        </span>
+                      )}
+                      {timeWIB(r.check_in)}
+                    </td>
                     <td data-label="Outlet">
                       <span>
                         {r.outlets?.nama}

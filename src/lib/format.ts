@@ -58,3 +58,36 @@ export function geoStatus(v: { check_in_lat: number | null; jarak_m: number | nu
   const jarak = v.jarak_m >= 1000 ? `${(v.jarak_m / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} km` : `${v.jarak_m} m`
   return { warn: v.jarak_m > RADIUS_M, text: `${jarak} dari outlet` }
 }
+
+export const PERIODE = { hari: 'Hari ini', minggu: '7 hari', bulan: 'Bulan ini' } as const
+export type Periode = keyof typeof PERIODE
+export const pickPeriode = (v: string | string[] | undefined): Periode =>
+  typeof v === 'string' && v in PERIODE ? (v as Periode) : 'hari'
+
+const isoOf = (d: Date) => d.toISOString().slice(0, 10)
+
+/** Rentang laporan yang berakhir di `tanggal`: hari itu, 7 hari terakhir, atau sejak tanggal 1 bulan itu. */
+export function rangeOf(periode: Periode, tanggal: string): { dari: string; sampai: string } {
+  if (periode === 'hari') return { dari: tanggal, sampai: tanggal }
+  const end = asUTC(tanggal)
+  const start =
+    periode === 'minggu' ? new Date(end.getTime() - 6 * 864e5) : new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), 1))
+  return { dari: isoOf(start), sampai: tanggal }
+}
+
+/** Semua tanggal (YYYY-MM-DD) dari `dari` sampai `sampai`, inklusif. */
+export function datesBetween(dari: string, sampai: string): string[] {
+  const out: string[] = []
+  for (let t = asUTC(dari).getTime(); t <= asUTC(sampai).getTime(); t += 864e5) out.push(isoOf(new Date(t)))
+  return out
+}
+
+/** "1–28 November 2026" / "26 Nov – 2 Des 2026" */
+export function rangeLabel(dari: string, sampai: string) {
+  if (dari === sampai) return longDate(dari)
+  const f = (iso: string, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('id-ID', { ...opts, timeZone: 'UTC' }).format(asUTC(iso))
+  const sameMonth = dari.slice(0, 7) === sampai.slice(0, 7)
+  return sameMonth
+    ? `${f(dari, { day: 'numeric' })}–${f(sampai, { day: 'numeric', month: 'long', year: 'numeric' })}`
+    : `${f(dari, { day: 'numeric', month: 'short' })} – ${f(sampai, { day: 'numeric', month: 'short', year: 'numeric' })}`
+}
