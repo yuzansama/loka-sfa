@@ -1,21 +1,26 @@
 import { redirect } from 'next/navigation'
 import { cache } from 'react'
-import { createClient } from './supabase/server'
+import { cookies } from 'next/headers'
+import { clientFor, currentTenant } from './supabase/server'
+import { issuedBy } from './tenants'
 
 export type Role = 'sales' | 'supervisor' | 'admin'
-export type Profile = { id: string; nama: string; role: Role }
+export type Profile = { id: string; nama: string; role: Role; company: string }
 
 export const getProfile = cache(async (): Promise<Profile | null> => {
-  const supabase = await createClient()
-  const { data: auth } = await supabase.auth.getUser()
-  if (!auth.user) return null
+  const tenant = await currentTenant()
+  if (!tenant) return null
+  const supabase = clientFor(tenant, await cookies())
+  // Aturan "sudah login" yang sama dengan proxy.ts: token sah DAN diterbitkan Auth company ini.
+  const { data: auth } = await supabase.auth.getClaims()
+  if (!auth?.claims || !issuedBy(tenant, auth.claims.iss)) return null
   const { data } = await supabase
     .from('profiles')
     .select('id, nama, role')
-    .eq('id', auth.user.id)
+    .eq('id', auth.claims.sub)
     .eq('aktif', true)
     .maybeSingle()
-  return data as Profile | null
+  return data ? { ...(data as Omit<Profile, 'company'>), company: tenant.nama } : null
 })
 
 export const homeFor = (role: Role) => (role === 'sales' ? '/rute' : '/dashboard')

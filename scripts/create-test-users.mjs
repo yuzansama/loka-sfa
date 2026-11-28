@@ -1,21 +1,24 @@
 // Buat 1 user test per role (+ sales kedua untuk uji RLS) di Supabase LOKAL,
 // lalu assign semua outlet seed ke "Sales A".
-// Jalankan: pnpm users:create  (membaca .env.local)
+// Jalankan: pnpm users:create <kode-company> [--domain demo.test]
 import { createClient } from '@supabase/supabase-js'
+import { emailDomain, loadTenant } from './_tenant.mjs'
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+const tenant = loadTenant()
+const url = tenant.url
+const key = tenant.service
 const password = process.env.TEST_USER_PASSWORD
-if (!url || !key || !password || password.length < 8) {
-  console.error('Isi NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY dan TEST_USER_PASSWORD (min. 8) di .env.local')
+if (!key || !password || password.length < 8) {
+  console.error(`Isi ${tenant.serviceEnv} dan TEST_USER_PASSWORD (min. 8) di .env.scripts.local`)
   process.exit(1)
 }
 
+const d = emailDomain()
 const users = [
-  { email: 'sales.a@rutesales.test', nama: 'Sales A', role: 'sales' },
-  { email: 'sales.b@rutesales.test', nama: 'Sales B', role: 'sales' },
-  { email: 'supervisor@rutesales.test', nama: 'Supervisor', role: 'supervisor' },
-  { email: 'admin@rutesales.test', nama: 'Admin', role: 'admin' },
+  { email: `sales.a@${d}`, nama: 'Sales A', role: 'sales' },
+  { email: `sales.b@${d}`, nama: 'Sales B', role: 'sales' },
+  { email: `supervisor@${d}`, nama: 'Supervisor', role: 'supervisor' },
+  { email: `admin@${d}`, nama: 'Admin', role: 'admin' },
 ]
 
 const db = createClient(url, key, { auth: { persistSession: false } })
@@ -39,6 +42,6 @@ for (const u of users) {
   if (error) throw error
 }
 
-const { error } = await db.from('outlets').update({ sales_id: ids['sales.a@rutesales.test'] }).is('sales_id', null)
+const { error } = await db.from('outlets').update({ sales_id: ids[`sales.a@${d}`] }).is('sales_id', null)
 if (error) throw error
-console.log('Outlet tanpa sales di-assign ke Sales A. Password ada di TEST_USER_PASSWORD (.env.local).')
+console.log(`[${tenant.code}] Outlet tanpa sales di-assign ke Sales A. Password ada di TEST_USER_PASSWORD (.env.scripts.local).`)
