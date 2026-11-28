@@ -6,7 +6,8 @@ import { requireRole } from '@/lib/auth'
 import { geoStatus, longDate, rupiah, timeWIB } from '@/lib/format'
 import { createClient } from '@/lib/supabase/server'
 import { logout } from '../../../login/actions'
-import { cancelVisit, checkout } from './actions'
+import { PhotoCapture } from '@/components/PhotoCapture'
+import { cancelVisit, checkout, uploadPhoto } from './actions'
 import { Elapsed, OrderForm, type Product } from './OrderForm'
 
 export const metadata = { title: 'Kunjungan · RuteSales SFA' }
@@ -18,6 +19,7 @@ type Visit = {
   check_out: string | null
   check_in_lat: number | null
   jarak_m: number | null
+  foto_path: string | null
   hasil: 'order' | 'tidak' | null
   alasan: string | null
   catatan: string | null
@@ -42,11 +44,15 @@ export default async function KunjunganPage({
   // RLS: sales hanya bisa membaca kunjungan miliknya sendiri.
   const { data } = await supabase
     .from('visits')
-    .select('id, tanggal, check_in, check_out, hasil, alasan, catatan, total, luar_rute, check_in_lat, jarak_m, outlets(nama, area, tipe, alamat), visit_items(id, nama_snapshot, harga_snapshot, disc_pct, qty, subtotal)')
+    .select('id, tanggal, check_in, check_out, hasil, alasan, catatan, total, luar_rute, check_in_lat, jarak_m, foto_path, outlets(nama, area, tipe, alamat), visit_items(id, nama_snapshot, harga_snapshot, disc_pct, qty, subtotal)')
     .eq('id', id)
     .maybeSingle()
   if (!data) notFound()
   const visit = data as unknown as Visit
+  // Foto di bucket privat: URL bertanda tangan, berlaku 1 jam.
+  const fotoUrl = visit.foto_path
+    ? (await supabase.storage.from('visit-photos').createSignedUrl(visit.foto_path, 3600)).data?.signedUrl
+    : undefined
   const state = visitState(visit)
 
   let products: Product[] = []
@@ -120,7 +126,33 @@ export default async function KunjunganPage({
 
         <div className="sheet sm:mt-5">
           <Notice pesan={sp.pesan} />
-          {!visit.check_out ? (
+          {fotoUrl && (
+            <figure className="mt-4 flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element -- signed URL privat, bukan aset statis */}
+              <img src={fotoUrl} alt={`Foto toko ${visit.outlets?.nama ?? ''}`} className="size-20 shrink-0 rounded-[12px] object-cover" />
+              <figcaption className="min-w-0 flex-1 text-[13px] text-mute">
+                Foto toko
+                {!visit.check_out && (
+                  <div className="mt-2">
+                    <PhotoCapture visitId={visit.id} action={uploadPhoto} label="Ganti foto" variant="soft" />
+                  </div>
+                )}
+              </figcaption>
+            </figure>
+          )}
+          {!visit.check_out && !visit.foto_path ? (
+            <>
+              <div className="panel mt-4 grid gap-3 p-4">
+                <p className="text-[15px] font-bold">Ambil foto toko dulu</p>
+                <p className="text-[13px] leading-5 text-mute">Foto tampak depan toko, wajib sebelum order atau check-out.</p>
+                <PhotoCapture visitId={visit.id} action={uploadPhoto} label="Ambil foto toko" />
+              </div>
+              <form action={cancelVisit} className="mt-[10px] pb-4">
+                <input type="hidden" name="visit_id" value={visit.id} />
+                <button className="btn btn-soft w-full">Batalkan check-in</button>
+              </form>
+            </>
+          ) : !visit.check_out ? (
             <>
               <OrderForm visitId={visit.id} products={products} action={checkout} />
               <form action={cancelVisit} className="mt-[10px] pb-4">

@@ -16,6 +16,7 @@ type Row = {
   check_out: string | null
   check_in_lat: number | null
   jarak_m: number | null
+  foto_path: string | null
   hasil: 'order' | 'tidak' | null
   alasan: string | null
   total: number
@@ -46,7 +47,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   let visitsQ = supabase
     .from('visits')
-    .select('id, outlet_id, sales_id, check_in, check_out, hasil, alasan, total, check_in_lat, jarak_m, outlets!inner(nama, area), profiles(nama), visit_items(product_id, nama_snapshot, subtotal)')
+    .select('id, outlet_id, sales_id, check_in, check_out, hasil, alasan, total, check_in_lat, jarak_m, foto_path, outlets!inner(nama, area), profiles(nama), visit_items(product_id, nama_snapshot, subtotal)')
     .eq('tanggal', tanggal)
     .order('check_in', { ascending: false })
   if (salesId) visitsQ = visitsQ.eq('sales_id', salesId)
@@ -60,6 +61,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   ])
 
   const rows = (visitRows ?? []) as unknown as Row[]
+  // Foto toko di bucket privat: URL bertanda tangan 1 jam, satu request untuk semua baris.
+  const fotoPaths = rows.flatMap((r) => (r.foto_path ? [r.foto_path] : []))
+  const fotoUrl = new Map<string, string>(
+    fotoPaths.length
+      ? ((await supabase.storage.from('visit-photos').createSignedUrls(fotoPaths, 3600)).data ?? []).flatMap((u) => (u.path && u.signedUrl ? [[u.path, u.signedUrl] as const] : []))
+      : [],
+  )
   const visits: KpiVisit[] = rows.map((r) => ({
     outlet_id: r.outlet_id,
     sales_id: r.sales_id,
@@ -250,6 +258,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                     <td data-label="Outlet">
                       <span>
                         {r.outlets?.nama}
+                        {r.foto_path && fotoUrl.get(r.foto_path) && (
+                          <a
+                            href={fotoUrl.get(r.foto_path)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="ml-2 text-[13px] font-semibold text-blue underline"
+                          >
+                            Foto
+                          </a>
+                        )}
                         {(() => {
                           const geo = geoStatus(r)
                           return (

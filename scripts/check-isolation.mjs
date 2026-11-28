@@ -71,6 +71,36 @@ await step(`token ${A.code} dipakai langsung ke API ${B.code} → tidak dapat da
     const rows = r.ok ? await r.json() : []
     assert.equal(rows.length, 0, `${table}: ${rows.length} baris bocor`)
   }
+  // Storage foto: taruh satu objek di bucket B (service key B), lalu token A tidak boleh melihat / mengunduhnya.
+  const serviceB = process.env[`SERVICE_ROLE_KEY_${B.code.toUpperCase()}`]
+  assert.ok(serviceB, `SERVICE_ROLE_KEY_${B.code.toUpperCase()} belum diisi di .env.scripts.local`)
+  const objPath = `isolasi/uji/${Date.now()}.jpg`
+  const objUrl = `${B.url}/storage/v1/object/visit-photos/${objPath}`
+  const put = await fetch(objUrl, {
+    method: 'POST',
+    headers: { apikey: serviceB, Authorization: `Bearer ${serviceB}`, 'content-type': 'image/jpeg' },
+    body: Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]),
+  })
+  assert.ok(put.ok, `upload objek uji ke ${B.code} gagal: ${put.status}`)
+  try {
+    const list = await fetch(`${B.url}/storage/v1/object/list/visit-photos`, {
+      method: 'POST',
+      headers: { apikey: B.key, Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ prefix: 'isolasi/uji', limit: 100 }),
+    })
+    const objs = list.ok ? await list.json() : []
+    assert.equal(objs.length, 0, `storage: ${objs.length} objek bocor`)
+    const get = await fetch(`${B.url}/storage/v1/object/authenticated/visit-photos/${objPath}`, {
+      headers: { apikey: B.key, Authorization: `Bearer ${token}` },
+    })
+    assert.ok(!get.ok, 'storage: foto company lain bisa diunduh')
+  } finally {
+    await fetch(`${B.url}/storage/v1/object/visit-photos`, {
+      method: 'DELETE',
+      headers: { apikey: serviceB, Authorization: `Bearer ${serviceB}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ prefixes: [objPath] }),
+    })
+  }
 })
 await step(`app: sesi ${A.code} + cookie company ${A.code} → halaman rute terbuka`, async () => {
   const r = await page(new Map([...a.jar, ['rs_company', A.code]]))

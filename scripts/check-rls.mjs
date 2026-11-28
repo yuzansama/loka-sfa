@@ -26,6 +26,7 @@ const B = await as(`sales.b@${d}`)
 const SPV = await as(`supervisor@${d}`)
 const ADM = await as(`admin@${d}`)
 const created = []
+const photos = []
 let ok = 0
 const step = async (name, fn) => {
   await fn()
@@ -86,6 +87,31 @@ try {
     assert.equal(del.length, 0)
     const { error: e2 } = await B.c.from('visits').insert({ outlet_id: o1.id, sales_id: A.id })
     assert.ok(e2, 'B tidak boleh check-in atas nama A')
+  })
+
+  await step('foto toko: hanya ke kunjungan aktif sendiri; supervisor bisa lihat, sales lain tidak', async () => {
+    const jpg = new Blob([Uint8Array.from([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' })
+    const bucket = (c) => c.storage.from('visit-photos')
+    const path = `${A.id}/${v1}/uji-${Date.now()}.jpg`
+    photos.push(path)
+    const up = await bucket(A.c).upload(path, jpg, { contentType: 'image/jpeg' })
+    assert.ifError(up.error)
+    const { error: e1 } = await A.c.rpc('set_visit_photo', { p_visit_id: v1, p_path: path })
+    assert.ifError(e1)
+    const { data: v } = await A.c.from('visits').select('foto_path').eq('id', v1).single()
+    assert.equal(v.foto_path, path)
+
+    const intruder = `${A.id}/${v1}/b-${Date.now()}.jpg`
+    const { error: e2 } = await bucket(B.c).upload(intruder, jpg, { contentType: 'image/jpeg' })
+    assert.ok(e2, 'sales B tidak boleh upload ke folder sales A')
+    const { error: e3 } = await bucket(B.c).download(path)
+    assert.ok(e3, 'sales B tidak boleh melihat foto sales A')
+    const { error: e4 } = await bucket(SPV.c).download(path)
+    assert.ifError(e4)
+    const { error: e5 } = await B.c.rpc('set_visit_photo', { p_visit_id: v1, p_path: path })
+    assert.ok(e5, 'sales B tidak boleh menautkan foto ke kunjungan A')
+    const { error: e6 } = await A.c.rpc('set_visit_photo', { p_visit_id: v1, p_path: `${A.id}/${v1}/tidak-ada.jpg` })
+    assert.ok(e6, 'path yang tidak ada di storage harus ditolak')
   })
 
   await step('check-out tanpa order wajib alasan', async () => {
@@ -197,4 +223,5 @@ try {
     await admin.from('visits').delete().in('id', created)
   }
   await admin.from('products').delete().eq('sku', 'TEST-RLS')
+  if (photos.length) await admin.storage.from('visit-photos').remove(photos)
 }
