@@ -94,6 +94,7 @@ export function FieldApp() {
   const startPt = lastOutlet && lastOutlet.lat != null && lastOutlet.lng != null ? { lat: lastOutlet.lat, lng: lastOutlet.lng } : null
   const plan = planRoute(startPt, scheduled.filter((o) => !visitedIds.has(o.id)).map((o) => ({ ...o, ...pt(o) })))
   const legOf = new Map(plan.ordered.map((o, i) => [o.id, plan.legs[i]]))
+  const fromOf = new Map(plan.ordered.map((o, i) => [o.id, i === 0 ? (lastOutlet?.nama ?? '') : plan.ordered[i - 1].nama]))
   const mine = [...scheduled.filter((o) => visitedIds.has(o.id)), ...plan.ordered]
   const active = visits.find((v) => v.status === 'aktif')
   const opened = visits.find((v) => v.id === openId && v.status === 'aktif')
@@ -240,7 +241,7 @@ export function FieldApp() {
                         <p className="text-[13px] text-mute">{o.area} · {o.tipe}</p>
                         {state === 'belum' && o.lat != null && o.lng != null && (
                           <p className="flex flex-wrap gap-x-2 text-[12px] text-mute tabular-nums">
-                            {legOf.get(o.id) != null && <span>± {jarakText(legOf.get(o.id)!)} dari sebelumnya</span>}
+                            {legOf.get(o.id) != null && <span>± {jarakText(legOf.get(o.id)!)} garis lurus dari {fromOf.get(o.id)}</span>}
                             <a href={directionsUrl({ lat: o.lat, lng: o.lng })} target="_blank" rel="noopener noreferrer" className="font-semibold text-blue underline">
                               Arahkan
                             </a>

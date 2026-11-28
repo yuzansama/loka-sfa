@@ -116,8 +116,8 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
   // Urutan: yang sudah dikunjungi (urut jam check-in), lalu sisa outlet diurutkan jadi rute terpendek
   // mulai dari lokasi sales (tombol) atau titik check-in terakhir hari ini.
   const visited = [
-    ...outlets.filter((o) => byOutlet.has(o.id)).map((o) => ({ outlet: o, visit: byOutlet.get(o.id), luar: false, leg: null as number | null })),
-    ...extraVisits.map((v) => ({ outlet: v.outlets!, visit: v, luar: true, leg: null as number | null })),
+    ...outlets.filter((o) => byOutlet.has(o.id)).map((o) => ({ outlet: o, visit: byOutlet.get(o.id), luar: false, leg: null as number | null, from: '' })),
+    ...extraVisits.map((v) => ({ outlet: v.outlets!, visit: v, luar: true, leg: null as number | null, from: '' })),
   ].sort((a, b) => Date.parse(a.visit!.check_in) - Date.parse(b.visit!.check_in))
   const lastFix = allVisits.find((v) => v.check_in_lat !== null && v.check_in_lng !== null) // terbaru dulu
   const fromHere = parsePt(sp.dari)
@@ -127,9 +127,18 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
     ? await roadDistance([...(start ? [start] : []), ...pending.flatMap((o) => (o.lat !== null && o.lng !== null ? [{ lat: o.lat, lng: o.lng }] : []))])
     : null
   const plan = planRoute(start, pending, road ?? undefined)
-  const rows = [...visited, ...plan.ordered.map((o, i) => ({ outlet: o, visit: undefined, luar: false, leg: plan.legs[i] }))]
-  const pendingCount = plan.ordered.length
   const startLabel = fromHere ? 'lokasi Anda' : lastFix ? 'check-in terakhir' : null
+  const rows = [
+    ...visited,
+    ...plan.ordered.map((o, i) => ({
+      outlet: o,
+      visit: undefined,
+      luar: false,
+      leg: plan.legs[i],
+      from: i === 0 ? (startLabel ?? '') : plan.ordered[i - 1].nama,
+    })),
+  ]
+  const pendingCount = plan.ordered.length
   const selesai = outlets.filter((o) => byOutlet.get(o.id)?.check_out).length
   const orderVisits = allVisits.filter((v) => v.check_out && v.hasil === 'order')
   const totalOrder = orderVisits.reduce((s, v) => s + Number(v.total), 0)
@@ -234,7 +243,7 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
       {isToday && pendingCount > 1 && (
         <p className="-mt-1 mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-mute">
           <Icon name="route" size={15} />
-          <span>{startLabel ? `Urutan disarankan dari ${startLabel}.` : 'Urutan disarankan (jarak garis lurus).'}</span>
+          <span>{startLabel ? `Urutan disarankan dari ${startLabel}.` : 'Urutan disarankan.'}</span>
           <RouteFromHere />
         </p>
       )}
@@ -245,7 +254,7 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
         </div>
       ) : (
         <ol className="grid gap-3" id="route" aria-label="Urutan kunjungan">
-          {rows.map(({ outlet, visit, luar, leg }, i) => {
+          {rows.map(({ outlet, visit, luar, leg, from }, i) => {
             const state = visitState(visit)
             return (
               <li
@@ -280,7 +289,11 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
                         <p className="text-[12px] leading-5 text-mute">Titik lokasi outlet belum diset</p>
                       ) : (
                         <p className="flex flex-wrap items-center gap-x-2 text-[12px] leading-5 text-mute tabular-nums">
-                          {leg !== null && <span>± {jarakText(leg)} {road ? 'lewat jalan' : 'garis lurus'} dari sebelumnya</span>}
+                          {leg !== null && (
+                            <span>
+                              ± {jarakText(leg)} {road ? 'lewat jalan' : 'garis lurus'} dari {from}
+                            </span>
+                          )}
                           <a
                             href={directionsUrl({ lat: outlet.lat, lng: outlet.lng! })}
                             target="_blank"
