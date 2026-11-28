@@ -36,3 +36,15 @@ test('planRoute: tanpa titik awal mulai dari item pertama; kosong aman', () => {
   assert.equal(jarakText(845), '850 m')
   assert.equal(jarakText(1234), '1,2 km')
 })
+
+test('planRoute: pakai fungsi jarak dari luar (jarak jalan)', () => {
+  // Garis lurus: A lebih dekat. Jarak jalan: A jauh (harus memutar) → B dulu.
+  const start = { lat: 0, lng: 0 }
+  const A = { id: 'A', lat: 0, lng: 0.01 }
+  const B = { id: 'B', lat: 0, lng: 0.02 }
+  const road = (a: { lng: number }, b: { lng: number }) => (a.lng === 0 && b.lng === 0.01 ? 99999 : 1000)
+  const { ordered, legs } = planRoute(start, [A, B], road)
+  assert.deepEqual(ordered.map((x) => x.id), ['B', 'A'])
+  assert.deepEqual(legs, [1000, 1000])
+  assert.equal(jarakText(714100), '714 km')
+})

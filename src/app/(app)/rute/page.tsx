@@ -7,7 +7,7 @@ import { RouteFromHere } from '@/components/RouteFromHere'
 import { EmptyState, Icon, Notice, StatusChip, visitState } from '@/components/ui'
 import { requireRole } from '@/lib/auth'
 import { dayOfWeek, greetingWIB, longDate, pickDate, rupiah, timeWIB, todayWIB } from '@/lib/format'
-import { directionsUrl, jarakText, planRoute, type Pt } from '@/lib/route'
+import { directionsUrl, jarakText, planRoute, roadDistance, type Pt } from '@/lib/route'
 import { createClient } from '@/lib/supabase/server'
 import { logout } from '../../login/actions'
 import { checkIn } from './actions'
@@ -122,7 +122,11 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
   const lastFix = allVisits.find((v) => v.check_in_lat !== null && v.check_in_lng !== null) // terbaru dulu
   const fromHere = parsePt(sp.dari)
   const start: Pt | null = fromHere ?? (lastFix ? { lat: lastFix.check_in_lat!, lng: lastFix.check_in_lng! } : null)
-  const plan = planRoute(start, outlets.filter((o) => !byOutlet.has(o.id)))
+  const pending = outlets.filter((o) => !byOutlet.has(o.id))
+  const road = isToday
+    ? await roadDistance([...(start ? [start] : []), ...pending.flatMap((o) => (o.lat !== null && o.lng !== null ? [{ lat: o.lat, lng: o.lng }] : []))])
+    : null
+  const plan = planRoute(start, pending, road ?? undefined)
   const rows = [...visited, ...plan.ordered.map((o, i) => ({ outlet: o, visit: undefined, luar: false, leg: plan.legs[i] }))]
   const pendingCount = plan.ordered.length
   const startLabel = fromHere ? 'lokasi Anda' : lastFix ? 'check-in terakhir' : null
@@ -276,7 +280,7 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
                         <p className="text-[12px] leading-5 text-mute">Titik lokasi outlet belum diset</p>
                       ) : (
                         <p className="flex flex-wrap items-center gap-x-2 text-[12px] leading-5 text-mute tabular-nums">
-                          {leg !== null && <span>± {jarakText(leg)} dari sebelumnya</span>}
+                          {leg !== null && <span>± {jarakText(leg)} {road ? 'lewat jalan' : 'garis lurus'} dari sebelumnya</span>}
                           <a
                             href={directionsUrl({ lat: outlet.lat, lng: outlet.lng! })}
                             target="_blank"
