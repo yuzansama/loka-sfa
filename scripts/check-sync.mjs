@@ -48,6 +48,7 @@ const open = await admin.from('visits').select('id').eq('sales_id', A.id).is('ch
 assert.equal(open.data.length, 0, 'Sales A masih punya kunjungan terbuka; selesaikan dulu')
 const created = []
 const photos = []
+const reviews = []
 let ok = 0
 const step = async (name, fn) => {
   await fn()
@@ -131,6 +132,55 @@ try {
     assert.equal(data.check_out, data.check_in)
   })
 
+  await step('data offline bentrok → masuk tinjauan (tidak hilang), sekali saja walau dikirim ulang', async () => {
+    // v1 sudah check-out order 2× produk. Check-out offline dengan isi berbeda = bentrok.
+    const p = products[0]
+    const body = { op: 'checkout', ...base(v1), outlet_nama: 'Uji Tinjauan', hasil: 'order', items: [{ product_id: p.id, qty: 5 }], check_out: ago(90) }
+    assert.deepEqual((await sync(body)).json, { ok: true, review: true })
+    assert.deepEqual((await sync(body)).json, { ok: true, review: true })
+    const cancel = await sync({ op: 'cancel', ...base(v1), outlet_nama: 'Uji Tinjauan' })
+    assert.deepEqual(cancel.json, { ok: true, review: true })
+    const gone = crypto.randomUUID()
+    const lost = await sync({ op: 'checkout', ...base(gone), outlet_nama: 'Uji Tinjauan', hasil: 'tidak', alasan: 'Toko tutup', check_out: ago(10) })
+    assert.deepEqual(lost.json, { ok: true, review: true })
+    const { data } = await admin.from('sync_reviews').select('id, visit_id, jenis, status').in('visit_id', [v1, gone])
+    reviews.push(...data.map((r) => r.id))
+    assert.equal(data.length, 3, 'satu tinjauan per bentrok, kirim ulang tidak menggandakan')
+    assert.ok(data.every((r) => r.status === 'menunggu'))
+  })
+
+  await step('tinjauan: sales tidak bisa memutuskan; supervisor Terapkan / Tolak', async () => {
+    const spv = createServerClient(tenant.url, tenant.key, { cookies: { getAll: () => [], setAll: () => {} } })
+    await spv.auth.signInWithPassword({ email: `supervisor@${d}`, password })
+    const sales = createServerClient(tenant.url, tenant.key, { cookies: { getAll: () => [], setAll: () => {} } })
+    await sales.auth.signInWithPassword({ email: `sales.a@${d}`, password })
+    const { data: rows } = await admin.from('sync_reviews').select('id, visit_id, jenis').in('id', reviews)
+    const co = rows.find((r) => r.jenis === 'checkout' && r.visit_id === v1)
+    const cn = rows.find((r) => r.jenis === 'cancel')
+    const lost = rows.find((r) => r.visit_id !== v1)
+
+    const bySales = await sales.rpc('resolve_sync_review', { p_id: co.id, p_terapkan: true })
+    assert.ok(bySales.error, 'sales tidak boleh memutuskan tinjauan')
+
+    assert.ifError((await spv.rpc('resolve_sync_review', { p_id: co.id, p_terapkan: true, p_catatan: 'uji' })).error)
+    const { data: v } = await admin.from('visits').select('total, visit_items(qty)').eq('id', v1).single()
+    assert.deepEqual(v.visit_items.map((i) => i.qty), [5], 'item diganti dengan data offline')
+    const p = products[0]
+    assert.equal(Number(v.total), Math.round(5 * Number(p.harga) * (1 - Number(p.promo_pct) / 100) * 100) / 100)
+
+    assert.ifError((await spv.rpc('resolve_sync_review', { p_id: cn.id, p_terapkan: false })).error)
+    assert.equal((await admin.from('visits').select('id').eq('id', v1)).data.length, 1, 'Tolak batal: kunjungan tetap ada')
+
+    const applyLost = await spv.rpc('resolve_sync_review', { p_id: lost.id, p_terapkan: true })
+    assert.match(applyLost.error?.message ?? '', /tidak bisa diterapkan/)
+    assert.ifError((await spv.rpc('resolve_sync_review', { p_id: lost.id, p_terapkan: false })).error)
+
+    const again = await spv.rpc('resolve_sync_review', { p_id: co.id, p_terapkan: false })
+    assert.ok(again.error, 'tinjauan yang sudah diputuskan tidak bisa diputuskan lagi')
+    const { data: final } = await admin.from('sync_reviews').select('status, reviewed_by').in('id', reviews)
+    assert.ok(final.every((r) => r.status !== 'menunggu' && r.reviewed_by))
+  })
+
   await step('data milik akun lain ditolak; tanpa sesi tidak pernah dianggap berhasil', async () => {
     const r = await sync({ op: 'cancel', user_id: crypto.randomUUID(), company: tenant.code, visit_id: crypto.randomUUID() })
     assert.equal(r.json?.code, 'mismatch')
@@ -141,5 +191,6 @@ try {
   console.log(`\n${ok} pengujian sinkron lolos.`)
 } finally {
   if (photos.length) await admin.storage.from('visit-photos').remove(photos)
+  if (reviews.length) await admin.from('sync_reviews').delete().in('id', reviews)
   await admin.from('visits').delete().in('id', created)
 }
