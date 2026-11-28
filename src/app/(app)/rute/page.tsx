@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { Fragment } from 'react'
 import { BottomNav } from '@/components/BottomNav'
 import { GeoCheckInForm } from '@/components/GeoCheckInForm'
+import { OfflineSnapshot } from '@/components/OfflineSnapshot'
 import { EmptyState, Icon, Notice, StatusChip, visitState } from '@/components/ui'
 import { requireRole } from '@/lib/auth'
 import { dayOfWeek, greetingWIB, longDate, pickDate, rupiah, timeWIB, todayWIB } from '@/lib/format'
@@ -66,7 +67,7 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
   const isToday = tanggal === todayWIB()
   const supabase = await createClient()
 
-  const [{ data: route }, { data: visits }, { data: all }, { data: active }] = await Promise.all([
+  const [{ data: route }, { data: visits }, { data: all }, { data: active }, { data: products }] = await Promise.all([
     supabase
       .from('outlets')
       .select('id, nama, area, tipe')
@@ -81,8 +82,9 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
       .eq('sales_id', profile.id)
       .eq('tanggal', tanggal)
       .order('check_in', { ascending: false }),
-    supabase.from('outlets').select('id, nama, area, tipe').eq('aktif', true).order('area').order('nama'),
-    supabase.from('visits').select('id, outlets(nama)').eq('sales_id', profile.id).is('check_out', null).maybeSingle(),
+    supabase.from('outlets').select('id, nama, area, tipe, hari, sales_id').eq('aktif', true).order('area').order('nama'),
+    supabase.from('visits').select('id, outlet_id, check_in, foto_path, outlets(nama)').eq('sales_id', profile.id).is('check_out', null).maybeSingle(),
+    supabase.from('products').select('id, sku, nama, harga, promo_pct').eq('aktif', true).order('nama'),
   ])
 
   const outlets = (route ?? []) as Outlet[]
@@ -108,6 +110,27 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
     <>
     <section className="page" id="v-rute">
       <Notice pesan={sp.pesan} ok={sp.ok} />
+      {/* Data untuk mode offline (halaman /lapangan): rute, produk, kunjungan aktif. */}
+      <OfflineSnapshot
+        snapshot={{
+          user_id: profile.id,
+          company: profile.companyCode,
+          company_nama: profile.company,
+          nama: profile.nama,
+          outlets: ((all ?? []) as (Outlet & { hari: number[]; sales_id: string | null })[]).map((o) => ({
+            id: o.id,
+            nama: o.nama,
+            area: o.area,
+            tipe: o.tipe,
+            hari: o.hari,
+            sales_id: o.sales_id,
+          })),
+          products: (products ?? []).map((p) => ({ ...p, harga: Number(p.harga), promo_pct: Number(p.promo_pct) })),
+          active: active
+            ? { id: active.id, outlet_id: active.outlet_id, outlet_nama: activeName ?? 'Outlet', check_in: active.check_in, has_photo: Boolean(active.foto_path) }
+            : null,
+        }}
+      />
       {active && !rows.some((r) => r.visit?.id === active.id) && (
         <p className="panel glow mb-4 flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[14px]">
           <span className="text-blue">

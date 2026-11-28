@@ -677,3 +677,11 @@ textarea.input {
     background: rgb(255 255 255 / 0.1);
   }
 }
+
+/* Antrian offline belum kosong: check-in / check-out online dikunci supaya urutan data tetap benar. */
+@layer components {
+  [data-sync-pending] .needs-sync-free {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+}
