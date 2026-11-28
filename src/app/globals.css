@@ -711,3 +711,46 @@ textarea.input {
   }
   .trend-col:focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; }
 }
+
+/* Pin bernomor di peta rute: sama dengan titik timeline. */
+.map-pin {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--color-blue);
+  border-radius: 999px;
+  background: var(--color-panel);
+  color: var(--color-blue);
+  font: 700 13px/1 var(--font-display);
+  box-shadow: 0 1px 4px rgb(13 26 58 / 0.3);
+}
+.map-pin[data-state='aktif'] {
+  background: var(--color-blue);
+  color: #ffffff;
+}
+.map-pin[data-state='order'] {
+  border-color: var(--color-green);
+  background: var(--color-green);
+  color: var(--color-on-accent);
+}
+.map-pin[data-state='tidak'] {
+  border-color: var(--color-verm);
+  background: #fcede3;
+  color: var(--color-verm);
+}
+.map-pop {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--color-mute);
+}
+.map-pop strong {
+  color: var(--color-ink);
+}
+.map-pop > span:last-child {
+  display: flex;
+  gap: 12px;
+  margin-top: 4px;
+  font-weight: 600;
+}

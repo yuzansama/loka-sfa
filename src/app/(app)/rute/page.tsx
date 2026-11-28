@@ -4,6 +4,7 @@ import { BottomNav } from '@/components/BottomNav'
 import { GeoCheckInForm } from '@/components/GeoCheckInForm'
 import { OfflineSnapshot } from '@/components/OfflineSnapshot'
 import { RouteFromHere } from '@/components/RouteFromHere'
+import { RouteMap, type MapStop } from '@/components/RouteMap'
 import { EmptyState, Icon, Notice, StatusChip, visitState } from '@/components/ui'
 import { requireRole } from '@/lib/auth'
 import { dayOfWeek, greetingWIB, longDate, pickDate, rupiah, timeWIB, todayWIB } from '@/lib/format'
@@ -139,6 +140,25 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
     })),
   ]
   const pendingCount = plan.ordered.length
+  const mapStops: MapStop[] = rows.flatMap(({ outlet, visit, leg, from }, i) =>
+    outlet.lat !== null && outlet.lng !== null
+      ? [
+          {
+            id: outlet.id,
+            nama: outlet.nama,
+            lat: outlet.lat,
+            lng: outlet.lng,
+            n: i + 1,
+            state: visitState(visit),
+            jarak: !visit && leg !== null ? `± ${jarakText(leg)} ${road ? 'lewat jalan' : 'garis lurus'} dari ${from}` : null,
+          },
+        ]
+      : [],
+  )
+  const mapPath: Pt[] = [
+    ...(start ? [start] : []),
+    ...plan.ordered.flatMap((o) => (o.lat !== null && o.lng !== null ? [{ lat: o.lat, lng: o.lng }] : [])),
+  ]
   const selesai = outlets.filter((o) => byOutlet.get(o.id)?.check_out).length
   const orderVisits = allVisits.filter((v) => v.check_out && v.hasil === 'order')
   const totalOrder = orderVisits.reduce((s, v) => s + Number(v.total), 0)
@@ -247,6 +267,7 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
           <RouteFromHere />
         </p>
       )}
+      {isToday && mapStops.length > 0 && <RouteMap start={start} stops={mapStops} path={mapPath} />}
 
       {rows.length === 0 ? (
         <div className="panel rise">
@@ -259,6 +280,7 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
             return (
               <li
                 key={outlet.id}
+                id={`o-${outlet.id}`}
                 className="tl-item rise"
                 data-state={state}
                 data-done={visit?.check_out ? '' : undefined}
