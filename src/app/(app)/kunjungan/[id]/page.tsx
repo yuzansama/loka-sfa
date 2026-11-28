@@ -6,6 +6,7 @@ import { requireRole } from '@/lib/auth'
 import { geoStatus, longDate, rupiah, timeWIB } from '@/lib/format'
 import { createClient } from '@/lib/supabase/server'
 import { logout } from '../../../login/actions'
+import { OfflineActive } from '@/components/OfflineSnapshot'
 import { PhotoCapture } from '@/components/PhotoCapture'
 import { cancelVisit, checkout, uploadPhoto } from './actions'
 import { Elapsed, OrderForm, type Product } from './OrderForm'
@@ -14,6 +15,7 @@ export const metadata = { title: 'Kunjungan · RuteSales SFA' }
 
 type Visit = {
   id: string
+  outlet_id: string
   tanggal: string
   check_in: string
   check_out: string | null
@@ -44,7 +46,7 @@ export default async function KunjunganPage({
   // RLS: sales hanya bisa membaca kunjungan miliknya sendiri.
   const { data } = await supabase
     .from('visits')
-    .select('id, tanggal, check_in, check_out, hasil, alasan, catatan, total, luar_rute, check_in_lat, jarak_m, foto_path, outlets(nama, area, tipe, alamat), visit_items(id, nama_snapshot, harga_snapshot, disc_pct, qty, subtotal)')
+    .select('id, outlet_id, tanggal, check_in, check_out, hasil, alasan, catatan, total, luar_rute, check_in_lat, jarak_m, foto_path, outlets(nama, area, tipe, alamat), visit_items(id, nama_snapshot, harga_snapshot, disc_pct, qty, subtotal)')
     .eq('id', id)
     .maybeSingle()
   if (!data) notFound()
@@ -126,6 +128,16 @@ export default async function KunjunganPage({
 
         <div className="sheet sm:mt-5">
           <Notice pesan={sp.pesan} />
+          <OfflineActive
+            user_id={profile.id}
+            company={profile.companyCode}
+            active={
+              visit.check_out
+                ? null
+                : { id: visit.id, outlet_id: visit.outlet_id, outlet_nama: visit.outlets?.nama ?? 'Outlet', check_in: visit.check_in, has_photo: Boolean(visit.foto_path) }
+            }
+            products={visit.check_out ? undefined : products.map((p) => ({ ...p, harga: Number(p.harga), promo_pct: Number(p.promo_pct) }))}
+          />
           {fotoUrl && (
             <figure className="mt-4 flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element -- signed URL privat, bukan aset statis */}

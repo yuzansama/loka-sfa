@@ -60,9 +60,10 @@ export function flush(): Promise<SyncResult> {
           continue
         }
         if (res.code === 'offline') return { state: 'stopped', reason: 'offline', message: res.message }
-        if (res.code === 'auth') return { state: 'stopped', reason: 'auth', message: res.message }
+        // Sesi habis / akun lain sedang login: jangan dikunci, akan terkirim saat pemiliknya login lagi.
+        if (res.code === 'auth' || res.code === 'mismatch') return { state: 'stopped', reason: 'auth', message: res.message }
         if (res.code === 'conflict') return { state: 'stopped', reason: 'conflict', message: res.message }
-        // rejected / mismatch / invalid: tidak akan berhasil kalau dikirim ulang → tunggu keputusan sales.
+        // rejected / invalid: tidak akan berhasil kalau dikirim ulang → tunggu keputusan sales.
         await queuePut({ ...item, error: { code: res.code, message: res.message } })
         notifyChanged()
         return { state: 'stopped', reason: 'blocked', message: res.message }

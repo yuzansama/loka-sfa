@@ -69,11 +69,14 @@ export function SyncStatus({ refreshOnDone = true, lockOnline = true }: { refres
 
   // Antrian belum kosong: check-in / check-out online dikunci supaya urutan data tetap benar.
   useEffect(() => {
-    if (lockOnline && items.length) document.documentElement.dataset.syncPending = ''
+    // Kalau macet karena konflik, check-out online dibuka lagi supaya kunjungan aktif di server bisa diselesaikan.
+    if (lockOnline && items.length && !(last?.state === 'stopped' && last.reason === 'conflict')) document.documentElement.dataset.syncPending = ''
     else delete document.documentElement.dataset.syncPending
-  }, [items.length, lockOnline])
+  }, [items.length, lockOnline, last])
 
-  const blocked = items.find((i) => i.error)
+  // Ditolak permanen, atau macet karena konflik (mis. masih ada kunjungan aktif lain): sales bisa membuangnya.
+  const conflict = last?.state === 'stopped' && last.reason === 'conflict'
+  const blocked = items.find((i) => i.error) ?? (conflict ? items[0] : undefined)
   if (!items.length && !notices.length) return null
 
   return (
@@ -95,7 +98,7 @@ export function SyncStatus({ refreshOnDone = true, lockOnline = true }: { refres
       {blocked && (
         <div className="grid gap-2 rounded-[12px] bg-pale p-3">
           <p className="text-[13px]">
-            <strong>Ditolak server</strong> ({LABEL[blocked.op]} {blocked.outlet_nama}): {blocked.error!.message}
+            <strong>{blocked.error ? 'Ditolak server' : 'Tertahan'}</strong> ({LABEL[blocked.op]} {blocked.outlet_nama}): {blocked.error?.message ?? (last?.state === 'stopped' ? last.message : '')}
           </p>
           <button
             type="button"

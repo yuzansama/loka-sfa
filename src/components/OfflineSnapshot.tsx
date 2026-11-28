@@ -25,3 +25,32 @@ export function OfflineSnapshot({ snapshot }: { snapshot: Omit<Snapshot, 'saved_
   }, [snapshot])
   return null
 }
+
+/**
+ * Halaman kunjungan: perbarui kunjungan aktif (dan produk) di data offline, supaya kalau sinyal hilang
+ * setelah check-in online, mode lapangan tahu kunjungan ini dan apakah fotonya sudah ada.
+ * Kunjungan selesai → aktif dikosongkan. Data rute (outlet) tetap dari snapshot halaman Rute.
+ */
+export function OfflineActive({
+  user_id,
+  company,
+  active,
+  products,
+}: {
+  user_id: string
+  company: string
+  active: Snapshot['active']
+  products?: Snapshot['products']
+}) {
+  useEffect(() => {
+    ;(async () => {
+      try {
+        const prev = await getSnapshot()
+        if (!prev || prev.user_id !== user_id || prev.company !== company) return
+        await kvSet('snapshot', { ...prev, active, ...(products ? { products } : {}) })
+        notifyChanged()
+      } catch {}
+    })()
+  }, [user_id, company, active, products])
+  return null
+}
