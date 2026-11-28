@@ -23,14 +23,14 @@ function niceMax(v: number) {
 export function DailyTrend({ points }: { points: DayPoint[] }) {
   const top = niceMax(Math.max(...points.map((p) => p.penjualan), 0))
   const best = points.reduce<DayPoint | null>((b, p) => (!b || p.penjualan > b.penjualan ? p : b), null)
-  const short7 = points.length <= 10 // rentang pendek: label cukup angka tanggal
-  const every = short7 ? 1 : Math.ceil(points.length / 6) // label sumbu-x tidak pernah bertumpuk
+  // Label sumbu-x cukup angka tanggal (nama bulan di judul), supaya muat di kolom sempit HP dan tidak keluar garis.
+  const every = points.length <= 10 ? 1 : Math.ceil(points.length / 7)
   const month = `${fmt(points[0].tanggal, { month: 'long' })}${points[0].tanggal.slice(0, 7) !== points.at(-1)!.tanggal.slice(0, 7) ? ` – ${fmt(points.at(-1)!.tanggal, { month: 'long' })}` : ''}`
 
   return (
     <figure className="panel grid gap-3 p-4">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-[14px] font-semibold text-mute">Penjualan per hari{short7 ? ` · ${month}` : ''}</span>
+        <span className="text-[14px] font-semibold text-mute">Penjualan per hari · {month}</span>
         {best && best.penjualan > 0 && (
           <span className="text-[13px] text-mute">
             Tertinggi {short(best.tanggal)}: <strong className="text-ink">{rupiah(best.penjualan)}</strong>
@@ -38,9 +38,9 @@ export function DailyTrend({ points }: { points: DayPoint[] }) {
         )}
       </figcaption>
 
-      <div className="grid grid-cols-[auto_1fr] gap-x-2">
+      <div className="grid grid-cols-[auto_1fr] gap-x-1.5">
         {/* Label sumbu-y sejajar garis bantu. */}
-        <div className="relative w-12 text-right text-[11px] tabular-nums text-mute" aria-hidden="true">
+        <div className="relative w-9 text-right text-[10px] tabular-nums text-mute" aria-hidden="true">
           {[1, 0.5, 0].map((f) => (
             <span key={f} className="absolute right-0 -translate-y-1/2 whitespace-nowrap" style={{ top: `${(1 - f) * 100}%` }}>
               {compact(top * f)}
@@ -82,7 +82,7 @@ export function DailyTrend({ points }: { points: DayPoint[] }) {
         <div className="mt-1 flex gap-[2px] text-[11px] tabular-nums text-mute" aria-hidden="true">
           {points.map((p, i) => (
             <span key={p.tanggal} className="min-w-0 flex-1 overflow-visible whitespace-nowrap text-center">
-              {i % every === 0 ? (short7 ? Number(p.tanggal.slice(8)) : short(p.tanggal)) : ''}
+              {i % every === 0 ? Number(p.tanggal.slice(8)) : ''}
             </span>
           ))}
         </div>
