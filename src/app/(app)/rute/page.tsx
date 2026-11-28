@@ -246,7 +246,7 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
         </div>
         </div>
         <div className="grid grid-cols-2 gap-[10px]">
-          <div className="min-w-0 rounded-[14px] bg-white/10 px-[14px] py-3">
+          <div className="col-span-2 min-w-0 rounded-[14px] bg-white/10 px-[14px] py-3">
             <p className="text-[12px] text-mute">Order {isToday ? 'hari ini' : ''}</p>
             <p className="truncate font-display text-[20px] font-extrabold tabular-nums">{rupiah(totalOrder)}</p>
             <p className="text-[12px] text-mute">{orderVisits.length} order</p>
@@ -256,10 +256,10 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
             <p className="font-display text-[20px] font-extrabold tabular-nums">{strikeRate}</p>
             <p className="text-[12px] text-mute">dari {doneCount} selesai</p>
           </div>
-          <div className="col-span-2 min-w-0 rounded-[14px] bg-white/10 px-[14px] py-3">
-            <p className="text-[12px] text-mute">Jarak tempuh {isToday ? 'hari ini' : ''}</p>
+          <div className="min-w-0 rounded-[14px] bg-white/10 px-[14px] py-3">
+            <p className="text-[12px] text-mute">Jarak tempuh</p>
             <p className="font-display text-[20px] font-extrabold tabular-nums">± {jarakText(tempuh.m)}</p>
-            <p className="text-[12px] text-mute">antar titik check-in, {tempuh.road ? 'lewat jalan' : 'garis lurus'}</p>
+            <p className="text-[12px] text-mute">{tempuh.road ? 'lewat jalan' : 'garis lurus'}</p>
           </div>
         </div>
       </div>
