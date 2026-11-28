@@ -145,7 +145,7 @@ src/app/(app)/master   outlet & produk (admin)
 - [x] Foto toko: setelah check-in, halaman kunjungan meminta foto (kamera belakang). Dikompres di HP
   (maks 1280 px, JPEG 0.7, maks 1 MB), disimpan di bucket privat `visit-photos` (`<sales>/<kunjungan>/<acak>.jpg`).
   Sales hanya bisa upload ke kunjungan aktifnya; supervisor/admin melihat lewat tautan "Foto" di dashboard.
-- [ ] Foto wajib sebelum check-out: migration terpisah, dipasang setelah versi app dengan langkah foto live.
+- [x] Foto wajib sebelum check-out, dijaga database (trigger `visits_require_photo`), bukan hanya tampilan.
 - [ ] `/master/user`
 
 ## Desain

@@ -89,6 +89,11 @@ try {
     assert.ok(e2, 'B tidak boleh check-in atas nama A')
   })
 
+  await step('check-out tanpa foto toko ditolak', async () => {
+    const { error } = await A.c.rpc('checkout_visit', { p_visit_id: v1, p_hasil: 'tidak', p_alasan: 'Toko tutup' })
+    assert.match(error?.message ?? '', /foto toko wajib/i)
+  })
+
   await step('foto toko: hanya ke kunjungan aktif sendiri; supervisor bisa lihat, sales lain tidak', async () => {
     const jpg = new Blob([Uint8Array.from([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' })
     const bucket = (c) => c.storage.from('visit-photos')
