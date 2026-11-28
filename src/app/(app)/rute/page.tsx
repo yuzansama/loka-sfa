@@ -8,7 +8,7 @@ import { RouteMap, type MapStop } from '@/components/RouteMap'
 import { EmptyState, Icon, Notice, StatusChip, visitState } from '@/components/ui'
 import { requireRole } from '@/lib/auth'
 import { dayOfWeek, greetingWIB, longDate, pickDate, rupiah, timeWIB, todayWIB } from '@/lib/format'
-import { directionsUrl, jarakText, planRoute, roadDistance, type Pt } from '@/lib/route'
+import { directionsUrl, jarakText, planRoute, roadDistance, travelled, type Pt } from '@/lib/route'
 import { createClient } from '@/lib/supabase/server'
 import { logout } from '../../login/actions'
 import { checkIn } from './actions'
@@ -140,6 +140,13 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
     })),
   ]
   const pendingCount = plan.ordered.length
+  // Jarak tempuh = antar titik check-in hari itu (urut jam), bukan pelacakan GPS terus-menerus.
+  const [tempuh] = await travelled([
+    allVisits
+      .filter((v) => v.check_in_lat !== null && v.check_in_lng !== null)
+      .sort((a, b) => Date.parse(a.check_in) - Date.parse(b.check_in))
+      .map((v) => ({ lat: v.check_in_lat!, lng: v.check_in_lng! })),
+  ])
   const mapStops: MapStop[] = rows.flatMap(({ outlet, visit, leg, from }, i) =>
     outlet.lat !== null && outlet.lng !== null
       ? [
@@ -248,6 +255,11 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
             <p className="text-[12px] text-mute">Strike rate</p>
             <p className="font-display text-[20px] font-extrabold tabular-nums">{strikeRate}</p>
             <p className="text-[12px] text-mute">dari {doneCount} selesai</p>
+          </div>
+          <div className="col-span-2 min-w-0 rounded-[14px] bg-white/10 px-[14px] py-3">
+            <p className="text-[12px] text-mute">Jarak tempuh {isToday ? 'hari ini' : ''}</p>
+            <p className="font-display text-[20px] font-extrabold tabular-nums">± {jarakText(tempuh.m)}</p>
+            <p className="text-[12px] text-mute">antar titik check-in, {tempuh.road ? 'lewat jalan' : 'garis lurus'}</p>
           </div>
         </div>
       </div>

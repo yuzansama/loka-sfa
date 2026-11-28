@@ -3,6 +3,7 @@ import { requireRole } from '@/lib/auth'
 import Link from 'next/link'
 import { datesBetween, dayOfWeek, geoStatus, longDate, PERIODE, pickDate, pickPeriode, rangeLabel, rangeOf, rupiah, timeWIB, type Periode } from '@/lib/format'
 import { computeKpi, type KpiVisit } from '@/lib/kpi'
+import { jarakText, travelled, type Pt } from '@/lib/route'
 import { fetchAll } from '@/lib/supabase/fetch-all'
 import { createClient } from '@/lib/supabase/server'
 import { AutoRefresh } from './AutoRefresh'
@@ -19,6 +20,7 @@ type Row = {
   check_in: string
   check_out: string | null
   check_in_lat: number | null
+  check_in_lng: number | null
   jarak_m: number | null
   foto_path: string | null
   created_at: string
@@ -54,7 +56,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const visitsPage = (from: number, to: number) => {
     let q = supabase
       .from('visits')
-      .select('id, tanggal, outlet_id, sales_id, check_in, check_out, hasil, alasan, total, check_in_lat, jarak_m, foto_path, created_at, jam_dikoreksi, outlets!inner(nama, area), profiles(nama), visit_items(product_id, nama_snapshot, subtotal)')
+      .select('id, tanggal, outlet_id, sales_id, check_in, check_out, hasil, alasan, total, check_in_lat, check_in_lng, jarak_m, foto_path, created_at, jam_dikoreksi, outlets!inner(nama, area), profiles(nama), visit_items(product_id, nama_snapshot, subtotal)')
       .gte('tanggal', dari)
       .lte('tanggal', sampai)
       .order('check_in', { ascending: false })
@@ -95,6 +97,22 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     items: r.visit_items.map((it) => ({ product_id: it.product_id, nama: it.nama_snapshot, subtotal: Number(it.subtotal) })),
   }))
   const k = computeKpi(visits, scheduledKeys)
+
+  // Jarak tempuh per salesman: titik check-in tiap sales per hari (urut jam), dijumlah dalam rentang.
+  const legsOf = new Map<string, { sales_id: string; pts: Pt[] }>()
+  for (const r of [...allRows].sort((a, b) => Date.parse(a.check_in) - Date.parse(b.check_in))) {
+    if (r.check_in_lat === null || r.check_in_lng === null) continue
+    const g = legsOf.get(`${r.sales_id}|${r.tanggal}`) ?? { sales_id: r.sales_id, pts: [] }
+    g.pts.push({ lat: r.check_in_lat, lng: r.check_in_lng })
+    legsOf.set(`${r.sales_id}|${r.tanggal}`, g)
+  }
+  const groups = [...legsOf.values()]
+  const kmRes = await travelled(groups.map((g) => g.pts))
+  const kmOf = new Map<string, { m: number; road: boolean }>()
+  groups.forEach((g, i) => {
+    const prev = kmOf.get(g.sales_id) ?? { m: 0, road: true }
+    kmOf.set(g.sales_id, { m: prev.m + kmRes[i].m, road: prev.road && kmRes[i].road })
+  })
 
   // Tren harian (rentang > 1 hari) dan tren per salesman.
   const byDay = new Map<string, DayPoint>(days.map((d) => [d, { tanggal: d, penjualan: 0, order: 0, kunjungan: 0 }]))
@@ -248,6 +266,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                     <th className="num">Order</th>
                     <th className="num">Strike rate</th>
                     <th className="num">Penjualan</th>
+                    <th className="num">Jarak</th>
                     {multi && <th>Tren</th>}
                   </tr>
                 </thead>
@@ -271,6 +290,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                       <td data-label="Order" className="num">{s.order}</td>
                       <td data-label="Strike rate" className="num">{pct(s.strikeRate)}</td>
                       <td data-label="Penjualan" className="num font-extrabold">{rupiah(s.penjualan)}</td>
+                      <td data-label="Jarak" className="num">
+                        {(() => {
+                          const km = kmOf.get(s.sales_id)
+                          return km ? `± ${jarakText(km.m)}${km.road ? '' : '*'}` : '–'
+                        })()}
+                      </td>
                       {multi && (
                         <td data-label="Tren">
                           <Sparkline values={salesDaily.get(s.sales_id) ?? days.map(() => 0)} label={`Penjualan harian ${s.nama}`} />
@@ -282,6 +307,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               </table>
             )}
           </div>
+          {k.perSales.length > 0 && (
+            <p className="mt-2 text-[12px] text-mute">
+              Jarak = total jarak lewat jalan antar titik check-in tiap hari, bukan pelacakan GPS.
+              {[...kmOf.values()].some((v) => !v.road) && ' * sebagian dihitung garis lurus (server rute tidak merespons).'}
+            </p>
+          )}
         </div>
 
         <div>

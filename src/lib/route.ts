@@ -99,6 +99,39 @@ export function planRoute<T extends Located>(
   return { ordered: [...path, ...rest], legs: [...legs, ...rest.map(() => null)] }
 }
 
+/** Panjang rute lewat jalan (m) melewati semua titik berurutan; gagal → null. Titik lama tidak berubah, jadi di-cache 30 hari. */
+async function roadLength(points: Pt[]): Promise<number | null> {
+  try {
+    const res = await fetch(`${OSRM}/route/v1/driving/${points.map(key).join(';')}?overview=false`, {
+      headers: { 'User-Agent': 'RuteSales/1.0' },
+      signal: AbortSignal.timeout(4000),
+      next: { revalidate: 30 * 86400 },
+    })
+    const body = (await res.json()) as { code?: string; routes?: { distance: number }[] }
+    return body.code === 'Ok' ? (body.routes?.[0]?.distance ?? null) : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Jarak tempuh tiap kelompok titik (mis. check-in satu sales dalam satu hari, urut jam):
+ * lewat jalan kalau OSRM bisa, selain itu garis lurus (`road: false`).
+ * ponytail: 4 request paralel ke OSRM; ratusan sales-hari yang belum ter-cache bisa lambat sekali di awal.
+ */
+export async function travelled(groups: Pt[][]): Promise<{ m: number; road: boolean }[]> {
+  const out: { m: number; road: boolean }[] = []
+  for (let i = 0; i < groups.length; i += 4) {
+    const batch = groups.slice(i, i + 4).map(async (g) => {
+      if (g.length < 2) return { m: 0, road: true }
+      const r = g.length <= 100 ? await roadLength(g) : null
+      return r !== null ? { m: r, road: true } : { m: g.slice(1).reduce((s, p, j) => s + meters(g[j], p), 0), road: false }
+    })
+    out.push(...(await Promise.all(batch)))
+  }
+  return out
+}
+
 /** Garis rute lewat jalan untuk peta: [lat, lng][] mengikuti urutan titik; gagal → null. */
 export async function roadPath(points: Pt[]): Promise<[number, number][] | null> {
   if (points.length < 2 || points.length > 100) return null
