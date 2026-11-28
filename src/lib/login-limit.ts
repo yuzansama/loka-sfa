@@ -11,6 +11,13 @@ export const LIMIT = { windowMs: 15 * 60_000, perEmailIp: 5 }
 
 export const overLimit = (emailIpFails: number) => emailIpFails >= LIMIT.perEmailIp
 
+/**
+ * Error sign-in yang berasal dari server sibuk (rate limit Supabase 429, 5xx, jaringan/time-out = status 0),
+ * bukan dari password salah. Tidak dihitung ke batas percobaan (uji skalabilitas SC-06), supaya sales
+ * dengan password benar tidak terkunci 15 menit saat login pagi ramai.
+ */
+export const serverBusy = (e: { status?: number }) => !e.status || e.status === 429 || e.status >= 500
+
 /** IP klien dari header proxy Vercel (x-forwarded-for, entri pertama). */
 export function clientIp(h: Headers) {
   return h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip') || 'unknown'
