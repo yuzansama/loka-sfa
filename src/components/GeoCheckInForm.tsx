@@ -4,13 +4,25 @@ import { useState, useTransition, type ReactNode } from 'react'
 
 type Pos = { lat: number; lng: number } | null
 
+/** Batas waktu total mencari lokasi; lewat dari ini check-in jalan tanpa GPS. */
+export const LOCATE_TIMEOUT_MS = 12_000
+
 /** Lokasi HP sekarang, atau null kalau ditolak / tidak didukung / timeout. */
-export function locate(): Promise<Pos> {
+export function locate(timeoutMs = LOCATE_TIMEOUT_MS): Promise<Pos> {
   return new Promise((resolve) => {
     if (!('geolocation' in navigator)) return resolve(null)
+    // Batas waktu sendiri: opsi `timeout` browser baru berjalan setelah izin diputuskan. Di aplikasi Android
+    // (TWA) izin yang ditolak bisa membuat callback tidak pernah dipanggil, dan check-in macet (ACK D-05).
+    const timer = setTimeout(() => resolve(null), timeoutMs)
     navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      () => resolve(null),
+      (p) => {
+        clearTimeout(timer)
+        resolve({ lat: p.coords.latitude, lng: p.coords.longitude })
+      },
+      () => {
+        clearTimeout(timer)
+        resolve(null)
+      },
       { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
     )
   })
