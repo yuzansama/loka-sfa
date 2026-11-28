@@ -18,10 +18,15 @@ database company itu untuk seluruh sesi.
 
 ### Menambah company baru (production)
 
-1. Buat project Supabase baru untuk company itu (region Singapore). Tiap project ada biayanya sendiri di Supabase.
-2. Terapkan migration ke database-nya:
-   `pnpm exec supabase db push --yes --remote="postgresql://postgres:<password>@<host>:5432/postgres"`
-3. Matikan sign up di Auth project itu, lalu tambahkan domain app ke Site URL / Redirect URLs.
+1. Buat project Supabase baru untuk company itu (region Singapore). Plan Free hanya 2 project aktif; di atas itu tiap project ada biayanya.
+2. `pnpm exec supabase login` (sekali), lalu terapkan migration. Tidak perlu password database:
+   `pnpm exec supabase db push --remote=<ref>`
+   Migration `20261128200000_explicit_grants` wajib ikut: project hosted baru tidak memberi role API akses tabel secara default
+   (gejalanya: login selalu "Akun tidak aktif").
+3. Atur Auth project itu: sign up mati, password minimal 8, Site URL = domain app, Redirect URLs = domain app + preview Vercel.
+   Jangan `config push` dari `supabase/config.jsonc` repo (isinya setelan lokal). Tarik config project ke folder terpisah,
+   ubah, lalu push: `supabase config pull --remote=<ref> --workdir <folder>` → edit → `supabase config push --remote=<ref> --workdir <folder>`.
+   (Folder itu harus sudah berisi `supabase/config.jsonc`; salin dari repo dulu.)
 4. Tambahkan entri `{"code","nama","url","key"}` ke `TENANTS` di Vercel (env server, tanpa `NEXT_PUBLIC_`) dan redeploy.
 5. Buat admin pertama: Studio project itu → Authentication → Add user, lalu jalankan `update profiles set nama=…, role='admin' …` di SQL Editor.
 6. Berikan kode perusahaan ke company itu.
@@ -125,7 +130,7 @@ src/app/(app)/master   outlet & produk (admin)
 - [x] KPI dashboard dengan unit test (`pnpm test`, angka sama dengan contoh prototype)
 - [x] Admin CRUD outlet & produk; sales/supervisor tidak bisa
 - [x] Layout mobile-first: dicek di 360, 390, 768 dan 1280px tanpa elemen yang melebar ke samping
-- [ ] Deploy Vercel — **sengaja belum** (instruksi: Supabase lokal saja, tanpa cloud/Vercel)
+- [x] Ter-deploy di Vercel (import repo GitHub, deploy otomatis dari `main`), login admin berfungsi di domain production dengan Supabase hosted company loka
 
 ## Desain
 
