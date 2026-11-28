@@ -2,10 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { clientIp, overLimit } from './login-limit.ts'
 
-test('overLimit: 5 gagal per email+IP atau 30 per IP', () => {
-  assert.equal(overLimit(4, 29), false)
-  assert.equal(overLimit(5, 5), true)
-  assert.equal(overLimit(0, 30), true)
+test('overLimit: 5 gagal per email+IP; tanpa batas per IP saja (CGNAT, SC-02)', () => {
+  assert.equal(overLimit(4), false)
+  assert.equal(overLimit(5), true)
 })
 
 test('clientIp: entri pertama x-forwarded-for, lalu x-real-ip', () => {

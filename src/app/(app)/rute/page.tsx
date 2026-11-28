@@ -72,6 +72,12 @@ function ProgressRing({ done, total }: { done: number; total: number }) {
   )
 }
 
+const OUTLET_COLS = 'id, nama, area, tipe, lat, lng, hari, sales_id'
+type SnapRow = Outlet & { hari: number[]; sales_id: string | null }
+// ponytail: batas tetap; naikkan / jadikan pencarian penuh kalau satu area punya ratusan outlet.
+const NEARBY_MAX = 200
+const SEARCH_MAX = 20
+
 export default async function RutePage({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
   const profile = await requireRole('sales')
   const sp = await searchParams
@@ -94,7 +100,8 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
       .eq('sales_id', profile.id)
       .eq('tanggal', tanggal)
       .order('check_in', { ascending: false }),
-    supabase.from('outlets').select('id, nama, area, tipe, lat, lng, hari, sales_id').eq('aktif', true).order('area').order('nama'),
+    // Outlet milik sales ini (semua hari) — dasar data offline & area kerjanya. Bukan semua outlet perusahaan (skalabilitas SC-01).
+    supabase.from('outlets').select(OUTLET_COLS).eq('aktif', true).eq('sales_id', profile.id).order('area').order('nama'),
     supabase.from('visits').select('id, outlet_id, check_in, foto_path, outlets(nama)').eq('sales_id', profile.id).is('check_out', null).maybeSingle(),
     supabase.from('products').select('id, sku, nama, harga, promo_pct').eq('aktif', true).order('nama'),
     // Data offline yang bentrok dan sedang / sudah ditinjau supervisor (7 hari terakhir).
@@ -171,7 +178,20 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
   const totalOrder = orderVisits.reduce((s, v) => s + Number(v.total), 0)
   const doneCount = allVisits.filter((v) => v.check_out).length
   const strikeRate = doneCount ? `${Math.round((orderVisits.length / doneCount) * 100)}%` : '–'
-  const others = ((all ?? []) as Outlet[]).filter((o) => !routeIds.has(o.id))
+  // Luar rute: hasil pencarian (?cari=), selain itu outlet milik sendiri + outlet lain di area kerjanya (maks NEARBY_MAX).
+  const mine = (all ?? []) as SnapRow[]
+  const areas = [...new Set(mine.map((o) => o.area))]
+  const cari = typeof sp.cari === 'string' ? sp.cari.trim().slice(0, 40) : ''
+  const [{ data: nearby }, { data: found }] = await Promise.all([
+    areas.length
+      ? supabase.from('outlets').select(OUTLET_COLS).eq('aktif', true).in('area', areas).or(`sales_id.is.null,sales_id.neq.${profile.id}`).order('nama').limit(NEARBY_MAX)
+      : Promise.resolve({ data: [] }),
+    isToday && cari.length >= 2
+      ? supabase.from('outlets').select(OUTLET_COLS).eq('aktif', true).ilike('nama', `%${cari.replace(/[%_\\]/g, (c) => '\\' + c)}%`).order('nama').limit(SEARCH_MAX)
+      : Promise.resolve({ data: null }),
+  ])
+  const snapOutlets = [...mine, ...((nearby ?? []) as SnapRow[]).filter((o) => o.sales_id !== profile.id)]
+  const others = ((found ?? snapOutlets) as SnapRow[]).filter((o) => !routeIds.has(o.id))
   const activeName = (active?.outlets as { nama?: string } | null)?.nama
 
   return (
@@ -185,7 +205,7 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
           company: profile.companyCode,
           company_nama: profile.company,
           nama: profile.nama,
-          outlets: ((all ?? []) as (Outlet & { hari: number[]; sales_id: string | null })[]).map((o) => ({
+          outlets: snapOutlets.map((o) => ({
             id: o.id,
             nama: o.nama,
             area: o.area,
@@ -406,7 +426,21 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
       )}
 
       {isToday && (
-        <GeoCheckInForm action={checkIn} id="luar-rute" className="panel mt-5 flex scroll-mt-20 flex-wrap items-center gap-[10px] p-3">
+        <form method="get" action="/rute#luar-rute" className="mt-5 flex flex-wrap items-center gap-2" role="search">
+          <label className="sr-only" htmlFor="cari">
+            Cari outlet di luar rute
+          </label>
+          <input id="cari" name="cari" className="input min-w-0 flex-[1_1_200px]" minLength={2} maxLength={40} defaultValue={cari} placeholder="Cari outlet luar rute (nama)…" />
+          <button className="btn btn-soft">Cari</button>
+          {cari && (
+            <a href="/rute#luar-rute" className="text-[13px] font-semibold text-blue underline">
+              Reset
+            </a>
+          )}
+        </form>
+      )}
+      {isToday && (
+        <GeoCheckInForm action={checkIn} id="luar-rute" className="panel mt-2 flex scroll-mt-20 flex-wrap items-center gap-[10px] p-3">
           <span className="flex items-center gap-2 px-1 text-[14px] text-mute max-sm:w-full">
             <Icon name="pin" size={18} /> Kunjungan luar rute
           </span>
@@ -415,7 +449,7 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
           </label>
           <select id="extra" name="outlet_id" className="input min-w-0 flex-[1_1_240px]" required defaultValue="">
             <option value="" disabled>
-              Pilih outlet di luar rute…
+              {cari ? (others.length ? `${others.length} hasil untuk "${cari}"` : `Tidak ada outlet "${cari}"`) : 'Pilih outlet di area Anda…'}
             </option>
             {others.map((o) => (
               <option key={o.id} value={o.id}>
