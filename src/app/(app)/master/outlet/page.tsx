@@ -1,8 +1,8 @@
 import Link from 'next/link'
 import { requireRole } from '@/lib/auth'
-import { HARI, TIPE_OUTLET } from '@/lib/format'
+import { HARI, TIPE_OUTLET, longDate, timeWIB } from '@/lib/format'
 import { createClient } from '@/lib/supabase/server'
-import { saveOutlet } from '../actions'
+import { pointFromFirstCheckIn, saveOutlet } from '../actions'
 import { ItemRow, MasterHeader } from '../MasterHeader'
 
 export const metadata = { title: 'Master outlet · RuteSales SFA' }
@@ -34,6 +34,19 @@ export default async function OutletPage({ searchParams }: { searchParams: Promi
   const list = (outlets ?? []) as Outlet[]
   const salesName = new Map((sales ?? []).map((s) => [s.id as string, s.nama as string]))
   const edit = list.find((o) => o.id === sp.edit)
+  // Outlet tanpa titik: tawarkan lokasi check-in pertama yang punya GPS sebagai titik outlet.
+  const { data: firstFix } =
+    edit && edit.lat === null
+      ? await supabase
+          .from('visits')
+          .select('tanggal, check_in, check_in_lat, check_in_lng, profiles(nama)')
+          .eq('outlet_id', edit.id)
+          .not('check_in_lat', 'is', null)
+          .order('check_in')
+          .limit(1)
+          .maybeSingle()
+      : { data: null }
+  const fixBy = (firstFix?.profiles as unknown as { nama?: string } | null)?.nama
 
   return (
     <section className="page">
@@ -86,6 +99,18 @@ export default async function OutletPage({ searchParams }: { searchParams: Promi
               Longitude
               <input className="input" name="lng" inputMode="decimal" placeholder="113.6995" defaultValue={edit?.lng ?? ''} />
             </label>
+            {firstFix && (
+              <div className="col-span-2 grid gap-2 rounded-[12px] bg-pale p-3 text-[13px]">
+                <p className="text-mute">
+                  Titik outlet belum diset. Check-in pertama dengan GPS: {longDate(firstFix.tanggal)} {timeWIB(firstFix.check_in)}
+                  {fixBy ? ` oleh ${fixBy}` : ''} (
+                  {firstFix.check_in_lat.toFixed(5)}, {firstFix.check_in_lng.toFixed(5)}).
+                </p>
+                <button formAction={pointFromFirstCheckIn} formNoValidate className="btn btn-soft justify-self-start">
+                  Pakai lokasi check-in ini
+                </button>
+              </div>
+            )}
             <fieldset className="col-span-2">
               <legend className="mb-[6px] text-[13px] text-mute">Hari kunjungan</legend>
               <div className="flex flex-wrap gap-[6px]">
@@ -130,6 +155,7 @@ export default async function OutletPage({ searchParams }: { searchParams: Promi
                   o.area,
                   HARI_URUT.filter((d) => o.hari.includes(d)).map((d) => HARI[d]).join(', ') || 'tanpa jadwal',
                   o.sales_id ? salesName.get(o.sales_id) ?? 'sales nonaktif' : 'belum di-assign',
+                  o.lat === null && 'titik belum diset',
                 ]
                   .filter(Boolean)
                   .join(' · ')}

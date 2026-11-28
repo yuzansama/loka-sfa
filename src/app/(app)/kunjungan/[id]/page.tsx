@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { BottomNav } from '@/components/BottomNav'
 import { Icon, Notice, StatusChip, visitState } from '@/components/ui'
 import { requireRole } from '@/lib/auth'
-import { longDate, rupiah, timeWIB } from '@/lib/format'
+import { geoStatus, longDate, rupiah, timeWIB } from '@/lib/format'
 import { createClient } from '@/lib/supabase/server'
 import { logout } from '../../../login/actions'
 import { cancelVisit, checkout } from './actions'
@@ -16,6 +16,8 @@ type Visit = {
   tanggal: string
   check_in: string
   check_out: string | null
+  check_in_lat: number | null
+  jarak_m: number | null
   hasil: 'order' | 'tidak' | null
   alasan: string | null
   catatan: string | null
@@ -40,7 +42,7 @@ export default async function KunjunganPage({
   // RLS: sales hanya bisa membaca kunjungan miliknya sendiri.
   const { data } = await supabase
     .from('visits')
-    .select('id, tanggal, check_in, check_out, hasil, alasan, catatan, total, luar_rute, outlets(nama, area, tipe, alamat), visit_items(id, nama_snapshot, harga_snapshot, disc_pct, qty, subtotal)')
+    .select('id, tanggal, check_in, check_out, hasil, alasan, catatan, total, luar_rute, check_in_lat, jarak_m, outlets(nama, area, tipe, alamat), visit_items(id, nama_snapshot, harga_snapshot, disc_pct, qty, subtotal)')
     .eq('id', id)
     .maybeSingle()
   if (!data) notFound()
@@ -102,6 +104,17 @@ export default async function KunjunganPage({
               {visit.outlets?.area} · {visit.outlets?.tipe}
               {visit.outlets?.alamat && ` · ${visit.outlets.alamat}`}
             </span>
+            {(() => {
+              const geo = geoStatus(visit)
+              return (
+                <span
+                  className={`flex items-center gap-[6px] rounded-pill px-[11px] py-[5px] tabular-nums ${geo.warn ? 'bg-sun text-ink' : 'bg-white/10'}`}
+                >
+                  <Icon name={geo.warn ? 'alert' : 'pin'} size={14} />
+                  {geo.warn && visit.jarak_m !== null ? `Jauh: ${geo.text}` : geo.text}
+                </span>
+              )
+            })()}
           </div>
         </div>
 

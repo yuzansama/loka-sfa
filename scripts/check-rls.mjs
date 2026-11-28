@@ -132,6 +132,36 @@ try {
     assert.equal(del.length, 1)
   })
 
+  await step('geo-tag: jarak ke outlet dihitung database; client tidak bisa mengisi jarak', async () => {
+    const { data: before } = await admin.from('outlets').select('lat, lng').eq('id', o2.id).single()
+    await admin.from('outlets').update({ lat: -8.17, lng: 113.7 }).eq('id', o2.id)
+    try {
+      const checkIn = async (extra) => {
+        const { data, error } = await A.c
+          .from('visits')
+          .insert({ outlet_id: o2.id, sales_id: A.id, ...extra })
+          .select('id, jarak_m, check_in_lat')
+          .single()
+        if (data) await A.c.from('visits').delete().eq('id', data.id)
+        return { data, error }
+      }
+      const near = await checkIn({ check_in_lat: -8.1704, check_in_lng: 113.7 }) // ±44 m ke utara
+      assert.ifError(near.error)
+      assert.ok(near.data.jarak_m >= 40 && near.data.jarak_m <= 50, `dekat: ${near.data.jarak_m} m`)
+      const far = await checkIn({ check_in_lat: -8.18, check_in_lng: 113.7 }) // ±1,1 km
+      assert.ok(far.data.jarak_m > 1000 && far.data.jarak_m < 1200, `jauh: ${far.data.jarak_m} m`)
+      const noGps = await checkIn({})
+      assert.equal(noGps.data.check_in_lat, null)
+      assert.equal(noGps.data.jarak_m, null)
+      const spoof = await checkIn({ check_in_lat: -8.18, check_in_lng: 113.7, jarak_m: 1 })
+      assert.ok(spoof.error, 'jarak_m dari client harus ditolak')
+      const half = await checkIn({ check_in_lat: -8.18 })
+      assert.ok(half.error, 'lat tanpa lng harus ditolak')
+    } finally {
+      await admin.from('outlets').update(before).eq('id', o2.id)
+    }
+  })
+
   await step('supervisor melihat semua kunjungan, tidak bisa ubah master', async () => {
     const { data } = await SPV.c.from('visits').select('id').eq('id', v1)
     assert.equal(data.length, 1)

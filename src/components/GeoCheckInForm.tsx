@@ -1,0 +1,64 @@
+'use client'
+
+import { useState, useTransition, type ReactNode } from 'react'
+
+type Pos = { lat: number; lng: number } | null
+
+/** Lokasi HP sekarang, atau null kalau ditolak / tidak didukung / timeout. */
+function locate(): Promise<Pos> {
+  return new Promise((resolve) => {
+    if (!('geolocation' in navigator)) return resolve(null)
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
+    )
+  })
+}
+
+/**
+ * Form check-in yang menyertakan koordinat GPS. GPS gagal → tetap check-in tanpa lokasi
+ * (ditandai di app). Jarak ke outlet dihitung database, bukan di sini.
+ */
+export function GeoCheckInForm({
+  action,
+  id,
+  className,
+  children,
+}: {
+  action: (fd: FormData) => Promise<void>
+  id?: string
+  className?: string
+  children: ReactNode
+}) {
+  const [locating, setLocating] = useState(false)
+  const [pending, start] = useTransition()
+  const busy = locating || pending
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (busy) return
+    const fd = new FormData(e.currentTarget)
+    setLocating(true)
+    const pos = await locate()
+    setLocating(false)
+    if (pos) {
+      fd.set('lat', String(pos.lat))
+      fd.set('lng', String(pos.lng))
+    }
+    start(() => action(fd))
+  }
+
+  return (
+    <form id={id} onSubmit={onSubmit} className={className} aria-busy={busy}>
+      <fieldset disabled={busy} className="contents">
+        {children}
+      </fieldset>
+      {locating && (
+        <span role="status" className="text-[12px] text-mute">
+          Mengambil lokasi…
+        </span>
+      )}
+    </form>
+  )
+}

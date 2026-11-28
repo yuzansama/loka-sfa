@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Fragment } from 'react'
 import { BottomNav } from '@/components/BottomNav'
+import { GeoCheckInForm } from '@/components/GeoCheckInForm'
 import { EmptyState, Icon, Notice, StatusChip, visitState } from '@/components/ui'
 import { requireRole } from '@/lib/auth'
 import { dayOfWeek, greetingWIB, longDate, pickDate, rupiah, timeWIB, todayWIB } from '@/lib/format'
@@ -232,10 +233,10 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
                     <div className="panel flex items-center justify-between gap-3 px-4 py-[14px]">
                       {info}
                       {isToday && (
-                        <form action={checkIn} className="shrink-0">
+                        <GeoCheckInForm action={checkIn} className="grid shrink-0 justify-items-end gap-1">
                           <input type="hidden" name="outlet_id" value={outlet.id} />
                           <button className="btn btn-primary px-[14px] text-[15px]">Check-in</button>
-                        </form>
+                        </GeoCheckInForm>
                       )}
                     </div>
                   )
@@ -247,7 +248,7 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
       )}
 
       {isToday && (
-        <form action={checkIn} id="luar-rute" className="panel mt-5 flex scroll-mt-20 flex-wrap items-center gap-[10px] p-3">
+        <GeoCheckInForm action={checkIn} id="luar-rute" className="panel mt-5 flex scroll-mt-20 flex-wrap items-center gap-[10px] p-3">
           <span className="flex items-center gap-2 px-1 text-[14px] text-mute max-sm:w-full">
             <Icon name="pin" size={18} /> Kunjungan luar rute
           </span>
@@ -265,10 +266,10 @@ export default async function RutePage({ searchParams }: { searchParams: Promise
             ))}
           </select>
           <button className="btn btn-ghost min-h-[47px] max-sm:w-full">Check-in luar rute</button>
-        </form>
+        </GeoCheckInForm>
       )}
       <p className="mt-2 text-[13px] leading-5 text-mute">
-        Check-in mencatat jam (WIB). Geo-tag GPS dan foto toko menyusul di Fase 2.
+        Check-in mencatat jam (WIB) dan lokasi GPS. Izinkan akses lokasi di browser supaya jarak ke outlet tercatat.
       </p>
     </section>
     <BottomNav activeVisitId={active?.id ?? null} nama={profile.nama} logout={logout} />
