@@ -42,7 +42,8 @@ export function OrderForm({
   const jumlah = items.reduce((s, it) => s + it.qty, 0)
 
   return (
-    <form action={action} className="needs-sync-free grid gap-4">
+    // grid-cols-1 (= minmax(0, 1fr)): tanpa ini nama produk panjang + stepper melebarkan form melewati layar HP.
+    <form action={action} className="needs-sync-free grid grid-cols-1 gap-4">
       <input type="hidden" name="visit_id" value={visitId} />
       <input type="hidden" name="items" value={JSON.stringify(items)} />
 
@@ -53,7 +54,7 @@ export function OrderForm({
             <EmptyState icon="inbox" title="Belum ada produk aktif" text="Minta admin menambah produk di Master data." />
           </div>
         ) : (
-          <ul className="grid gap-[10px]">
+          <ul className="grid grid-cols-1 gap-[10px]">
             {products.map((p, i) => {
               const n = qty[p.id] ?? 0
               return (
@@ -125,14 +126,14 @@ export function OrderForm({
           <p className="truncate font-display text-[20px] font-bold leading-tight tabular-nums sm:text-[26px]">{rupiah(total)}</p>
         </div>
         <button
-          className="btn btn-primary shrink-0 px-4 max-[399px]:px-3 max-[399px]:text-[15px]"
+          className="btn btn-primary shrink-0 px-4 max-[439px]:px-3 max-[439px]:text-[15px]"
           name="hasil"
           value="order"
           disabled={total <= 0}
         >
           <span aria-hidden="true">✓</span>
-          <span className="max-[399px]:hidden">Simpan order &amp; check-out</span>
-          <span className="min-[400px]:hidden">Simpan &amp; check-out</span>
+          <span className="max-[439px]:hidden">Simpan order &amp; check-out</span>
+          <span className="min-[440px]:hidden">Simpan &amp; check-out</span>
         </button>
       </div>
 
